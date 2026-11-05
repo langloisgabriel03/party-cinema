@@ -16,9 +16,9 @@ function NightRow({ night, isPast, movieIds, moviesById, profileId, watchlistEnt
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-neutral-800 p-3">
-      {/* A past night is history (it's what the Watched shelf is built from), so wiping one is
-          admin-only; an upcoming one can still be called off by anyone. */}
-      {(!isPast || admin) && (
+      {/* Admin-only either way: a past night is history (it's what the Watched shelf is built
+          from), and calling off an upcoming one cancels the plan for all five of us. */}
+      {admin && (
         <div className="flex items-center justify-end">
           <button
             type="button"
