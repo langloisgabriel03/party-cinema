@@ -177,11 +177,23 @@ togglable filter — see the comment in `movieCatalog.js`.
 2 months (with who's coming), alternating with posters chosen on `/posters` (shown to the nichon
 and gaybes profiles). The page has no login, so anyone with the link sees names and photos.
 
-One-time setup: run `supabase/tv_schema.sql`. Publishing is open to anyone holding the anon key. Until the first publish,
-the TV shows the posters from the old `movie-poster` site.
+One-time setup: run `supabase/tv_schema.sql`. Publishing is open to anyone holding the anon key.
 
-The stick runs the app from the `movie-poster` repo, which redirects here. Deploys reach the TV by
-themselves within about 10 minutes; nothing is reinstalled.
+### Fire TV app
+
+`android/` is a tiny app that opens `tooning.co/tv`, keeps the screen on and starts at boot.
+Deploys reach the TV by themselves within about 10 minutes; only a change to the app needs a
+reinstall.
+
+1. On the stick (Fire OS, not Vega OS), install **Downloader** and allow it to install unknown apps.
+2. In Downloader enter `tooning.co/kiosk.apk`, install, and open **Movie Posters** once.
+3. Set the screensaver to **Never**, then unplug and replug to check it starts by itself.
+4. If it doesn't, with `adb`: `adb connect STICK_IP:5555`, then
+   `adb shell appops set io.github.movieposter SYSTEM_ALERT_WINDOW allow`.
+
+After changing `android/`, the *Build Fire TV app* workflow uploads `kiosk.apk` to the `app`
+release; copy that file to `public/kiosk.apk` to publish it. Uninstall the old app before
+installing a new build (each is signed with a new debug key).
 
 ## Next up
 
