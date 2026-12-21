@@ -34,8 +34,8 @@ export function isAdmin(profile) {
   return String(profile?.name ?? '').trim().toLowerCase() === ADMIN_PROFILE_NAME
 }
 
-/** The profiles offered the TV posters page. Like isAdmin, not a security boundary: publishing
- * has its own code (supabase/tv_schema.sql). */
+/** The profiles offered the TV posters page. Like isAdmin, not a security boundary: it only
+ * decides who is shown the page. */
 const POSTER_PROFILE_NAMES = ['nichon', 'gaybes']
 
 export function canManagePosters(profile) {

@@ -10,7 +10,6 @@ import { useAppStore } from '@/store/useAppStore'
 import { useMovieCatalogStore } from '@/store/useMovieCatalogStore'
 import { usePlanStore } from '@/store/usePlanStore'
 
-const CODE_KEY = 'party-cinema-tv-code'
 const FIELD = 'rounded border border-neutral-700 bg-ink-raised px-3 py-2 text-white outline-none focus:border-neutral-400'
 const SMALL = 'cursor-pointer rounded border border-neutral-700 px-3 py-2 hover:border-neutral-400'
 
@@ -18,7 +17,6 @@ const SMALL = 'cursor-pointer rounded border border-neutral-700 px-3 py-2 hover:
 export default function Posters() {
   const [config, setConfig] = useState(null)
   const [links, setLinks] = useState('')
-  const [code, setCode] = useState(() => localStorage.getItem(CODE_KEY) ?? '')
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
@@ -87,12 +85,10 @@ export default function Posters() {
   }
 
   const publish = async () => {
-    if (!code) return setStatus('Enter the publish code.')
     setBusy(true)
     setStatus('Publishing…')
     try {
-      await publishTvConfig(code, config)
-      localStorage.setItem(CODE_KEY, code)
+      await publishTvConfig(config)
       setDirty(false)
       setStatus('Published ✔ The TV updates within a minute.')
     } catch (error) {
@@ -235,25 +231,14 @@ export default function Posters() {
 
             <div className="sticky bottom-0 bg-ink py-3">
               <p className="min-h-5 text-sm text-amber-300">{status}</p>
-              <div className="mt-1 flex gap-2">
-                <input
-                  type="password"
-                  autoComplete="off"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  placeholder="Publish code"
-                  aria-label="Publish code"
-                  className={`${FIELD} w-40`}
-                />
-                <button
-                  type="button"
-                  onClick={publish}
-                  disabled={busy}
-                  className="flex-1 cursor-pointer rounded bg-brand py-2.5 font-semibold hover:bg-brand-hover disabled:opacity-40"
-                >
-                  Publish to TV
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={publish}
+                disabled={busy}
+                className="mt-1 w-full cursor-pointer rounded bg-brand py-2.5 font-semibold hover:bg-brand-hover disabled:opacity-40"
+              >
+                Publish to TV
+              </button>
             </div>
           </>
         )}

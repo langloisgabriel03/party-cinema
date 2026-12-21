@@ -23,10 +23,13 @@ export async function fetchTvConfig() {
   return data ? normalizeConfig(data.config) : fetchLegacyConfig()
 }
 
-export async function publishTvConfig(code, config) {
-  const { error } = await supabase.rpc('publish_tv_screen', { p_code: code, p_config: config })
+export async function publishTvConfig(config) {
+  const { error } = await supabase
+    .from('tv_screen')
+    .upsert({ id: 1, config, updated_at: new Date().toISOString() })
   if (!error) return
-  if (error.code === 'PGRST202') {
+  // Table missing, or still locked by the earlier publish-code version of the script.
+  if ([...MISSING_TABLE, '42501'].includes(error.code)) {
     throw new Error('Not set up yet: run supabase/tv_schema.sql in the Supabase SQL editor.')
   }
   throw new Error(error.message)

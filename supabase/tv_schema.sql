@@ -1,12 +1,9 @@
--- Paste into the Supabase dashboard: SQL Editor -> New query -> Run.
--- BEFORE running: replace PUT-YOUR-CODE-HERE (last statement) with your own publish code, at
--- least 8 characters. Do not commit the real code. The script fails until it is replaced.
+-- Paste into the Supabase dashboard: SQL Editor -> New query -> Run. Safe to run more than once.
 --
--- What the restaurant TV shows (tooning.co/tv), edited on /posters. Unlike the rest of this app,
--- writing is NOT open to anon: a public screen should not be changeable by anyone holding the
--- anon key, so the only way in is publish_tv_screen(), which checks a code stored here.
+-- What the restaurant TV shows (tooning.co/tv), edited on /posters. Same trust model as the rest
+-- of this app: no auth, so anyone holding the anon key can change it.
 
-create table public.tv_screen (
+create table if not exists public.tv_screen (
   id         integer     primary key default 1 check (id = 1),
   config     jsonb       not null,
   updated_at timestamptz not null default now()
@@ -14,35 +11,16 @@ create table public.tv_screen (
 
 alter table public.tv_screen enable row level security;
 
+drop policy if exists "The TV screen is viewable by everyone" on public.tv_screen;
 create policy "The TV screen is viewable by everyone"
   on public.tv_screen for select to anon using (true);
--- No insert/update/delete policy: writes go through publish_tv_screen().
+drop policy if exists "Anyone can set up the TV screen" on public.tv_screen;
+create policy "Anyone can set up the TV screen"
+  on public.tv_screen for insert to anon with check (true);
+drop policy if exists "Anyone can change the TV screen" on public.tv_screen;
+create policy "Anyone can change the TV screen"
+  on public.tv_screen for update to anon using (true) with check (true);
 
-create table public.tv_publish_code (
-  id   integer primary key default 1 check (id = 1),
-  code text    not null check (length(code) >= 8 and code <> 'PUT-YOUR-CODE-HERE')
-);
-
-alter table public.tv_publish_code enable row level security;
--- Deliberately zero policies: the anon key can never read the code.
-
-create or replace function public.publish_tv_screen(p_code text, p_config jsonb)
-returns void
-language plpgsql
-security definer
-set search_path = public, pg_temp
-as $$
-begin
-  if not exists (select 1 from public.tv_publish_code where code = p_code) then
-    raise exception 'Wrong publish code';
-  end if;
-  insert into public.tv_screen (id, config, updated_at) values (1, p_config, now())
-  on conflict (id) do update set config = excluded.config, updated_at = excluded.updated_at;
-end;
-$$;
-
-revoke all on function public.publish_tv_screen(text, jsonb) from public;
-grant execute on function public.publish_tv_screen(text, jsonb) to anon;
-
--- To change the code later:  update public.tv_publish_code set code = '...';
-insert into public.tv_publish_code (code) values ('PUT-YOUR-CODE-HERE');
+-- Leftovers from the earlier publish-code version of this script.
+drop function if exists public.publish_tv_screen(text, jsonb);
+drop table if exists public.tv_publish_code;

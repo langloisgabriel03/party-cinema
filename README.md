@@ -177,7 +177,7 @@ togglable filter — see the comment in `movieCatalog.js`.
 2 months (with who's coming), alternating with posters chosen on `/posters` (shown to the nichon
 and gaybes profiles). The page has no login, so anyone with the link sees names and photos.
 
-One-time setup: run `supabase/tv_schema.sql` with your own publish code. Until the first publish,
+One-time setup: run `supabase/tv_schema.sql`. Publishing is open to anyone holding the anon key. Until the first publish,
 the TV shows the posters from the old `movie-poster` site.
 
 The stick runs the app from the `movie-poster` repo, which redirects here. Deploys reach the TV by
