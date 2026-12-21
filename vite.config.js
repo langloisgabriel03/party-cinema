@@ -30,6 +30,15 @@ export default defineConfig({
   // Custom domain (see public/CNAME) serves from the root, not a /repo-name/ subpath.
   base: '/',
   plugins: [react(), tailwindcss(), githubPagesSpaFallback()],
+  build: {
+    rollupOptions: {
+      // Two pages: the app, and the restaurant TV screen at /tv/.
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        tv: fileURLToPath(new URL('./tv/index.html', import.meta.url)),
+      },
+    },
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

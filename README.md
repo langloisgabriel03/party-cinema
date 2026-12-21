@@ -171,6 +171,18 @@ scraper's own architecture at this data size). Movies with fewer than
 `MIN_AUDIENCE_RATING_COUNT` (50) audience ratings are permanently excluded everywhere, not just behind a
 togglable filter — see the comment in `movieCatalog.js`.
 
+## Restaurant TV
+
+`tooning.co/tv` is a full-screen slideshow for a Fire TV Stick: up to 3 booked films from the next
+2 months (with who's coming), alternating with posters chosen on `/posters` (shown to the nichon
+and gaybes profiles). The page has no login, so anyone with the link sees names and photos.
+
+One-time setup: run `supabase/tv_schema.sql` with your own publish code. Until the first publish,
+the TV shows the posters from the old `movie-poster` site.
+
+The stick runs the app from the `movie-poster` repo, which redirects here. Deploys reach the TV by
+themselves within about 10 minutes; nothing is reinstalled.
+
 ## Next up
 
 - [ ] TMDb-style richer movie detail (synopsis expansion, trailer link) — currently just card-level info

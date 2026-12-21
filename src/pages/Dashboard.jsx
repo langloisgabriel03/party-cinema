@@ -10,7 +10,7 @@ import PushPrompt from '@/components/PushPrompt'
 import UpcomingNights from '@/components/UpcomingNights'
 import WatchedMovies from '@/components/WatchedMovies'
 import WatchlistCard from '@/components/WatchlistCard'
-import { avatarSrc } from '@/data/avatars'
+import { avatarSrc, canManagePosters, isAdmin } from '@/data/avatars'
 import { formatNightDate, todayISO } from '@/data/dates'
 import {
   groupWatchlist,
@@ -115,9 +115,18 @@ export default function Dashboard() {
   return (
     <div className="flex min-h-dvh flex-col bg-ink text-white">
       <AppHeader>
+        {/* gaybes needs the admin code entered in this browser too, like every admin control. */}
+        {canManagePosters(profile) && (!isAdmin(profile) || admin) && (
+          <Link
+            to="/posters"
+            className="rounded-lg border border-neutral-700 bg-ink-raised px-2.5 py-2 text-sm font-semibold text-white transition-colors hover:border-neutral-400 hover:bg-neutral-700 sm:px-4 sm:text-base"
+          >
+            Posters
+          </Link>
+        )}
         <Link
           to="/movies"
-          className="animate-nudge rounded-lg border border-neutral-700 bg-ink-raised px-4 py-2 text-base font-semibold text-white transition-colors hover:border-neutral-400 hover:bg-neutral-700"
+          className="animate-nudge rounded-lg border border-neutral-700 bg-ink-raised px-2.5 py-2 text-sm sm:px-4 sm:text-base font-semibold text-white transition-colors hover:border-neutral-400 hover:bg-neutral-700"
         >
           Movies
         </Link>
@@ -126,12 +135,12 @@ export default function Dashboard() {
           onClick={signOut}
           aria-label="Switch profile"
           title="Switch profile"
-          className="cursor-pointer"
+          className="shrink-0 cursor-pointer"
         >
           <img
             src={avatarSrc(profile.avatar)}
             alt=""
-            className="size-12 rounded-full object-cover ring-2 ring-transparent transition-all hover:ring-white"
+            className="size-10 rounded-full object-cover sm:size-12 ring-2 ring-transparent transition-all hover:ring-white"
           />
         </button>
       </AppHeader>

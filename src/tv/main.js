@@ -1,0 +1,251 @@
+// The restaurant TV (tooning.co/tv): upcoming movie nights mixed with the posters chosen on
+// /posters. Plain DOM rather than React -- it only ever runs a slideshow on a low-power stick.
+
+import './tv.css'
+
+import { avatarSrc } from '@/data/avatars'
+import { formatNightDate, todayISO } from '@/data/dates'
+import { buildPlaylist, countdownLabel, largePoster, monthsAhead, TV_MONTHS_AHEAD, upcomingFilms } from '@/data/tv'
+import { supabase, supabaseConfigured } from '@/lib/supabaseClient'
+import { fetchTvConfig } from '@/lib/tvScreen'
+
+const REFRESH_MS = 60_000
+const UPDATE_CHECK_MS = 10 * 60_000
+const SAVED = 'party-cinema-tv'
+
+const stage = document.getElementById('stage')
+const message = document.getElementById('message')
+
+let data = null // { config, plan }
+let index = 0
+let shown = null // { key, element }
+let timer = null
+
+async function rows(query) {
+  const { data: result, error } = await query
+  if (error) throw error
+  return result
+}
+
+async function fetchPlan() {
+  const today = todayISO()
+  const nights = await rows(
+    supabase.from('nights').select('id, scheduled_for')
+      .gte('scheduled_for', today)
+      .lte('scheduled_for', monthsAhead(today, TV_MONTHS_AHEAD))
+  )
+  const ids = nights.map((n) => n.id)
+  if (!ids.length) return { nights: [], nightMovies: [], rsvps: [], profiles: [], movies: [] }
+
+  const [nightMovies, rsvps, profiles] = await Promise.all([
+    rows(supabase.from('night_movies').select('night_id, movie_id, created_at').in('night_id', ids)),
+    rows(supabase.from('night_rsvps').select('night_id, profile_id, going').in('night_id', ids)),
+    rows(supabase.from('profiles').select('id, name, avatar')),
+  ])
+  const movieIds = [...new Set(nightMovies.map((nm) => nm.movie_id))]
+  const movies = movieIds.length
+    ? await rows(
+        supabase.from('movies')
+          .select('id, title, year, poster, genres, runtime_minutes, tomatometer')
+          .in('id', movieIds)
+      )
+    : []
+  return { nights, nightMovies, rsvps, profiles, movies }
+}
+
+async function refresh() {
+  // Fetched separately so a calendar outage doesn't freeze the posters, and vice versa.
+  const [config, plan] = await Promise.all([
+    fetchTvConfig().catch(() => data?.config),
+    (supabaseConfigured ? fetchPlan() : Promise.reject(new Error('not configured'))).catch(() => data?.plan),
+  ])
+  if (config) {
+    const first = !data
+    data = { config, plan: plan ?? { nights: [], nightMovies: [], rsvps: [], profiles: [], movies: [] } }
+    localStorage.setItem(SAVED, JSON.stringify(data))
+    layout()
+    if (first || !shown) show(0)
+  } else {
+    message.textContent = 'Waiting for network…'
+  }
+  setTimeout(refresh, data ? REFRESH_MS : 5000)
+}
+
+function layout() {
+  const { rotate, fit } = data?.config.settings ?? {}
+  stage.className = [rotate ? `r${rotate}` : '', fit === 'cover' ? 'cover' : ''].join(' ')
+  const width = stage.clientWidth
+  const height = stage.clientHeight
+  const portrait = height > width
+  stage.classList.toggle('portrait', portrait)
+  stage.style.fontSize = `${Math.min(width / (portrait ? 56.25 : 100), height / (portrait ? 100 : 56.25))}px`
+}
+
+function el(tag, className, text) {
+  const node = document.createElement(tag)
+  if (className) node.className = className
+  if (text != null) node.textContent = text
+  return node
+}
+
+/** Resolves with the first of `urls` that loads, so a slide never appears half-drawn. */
+function loadImage(urls) {
+  const [url, ...others] = urls
+  return new Promise((resolve, reject) => {
+    const image = new Image()
+    image.onload = () => resolve(url)
+    image.onerror = () => (others.length ? loadImage(others).then(resolve, reject) : reject(new Error(url)))
+    image.src = url
+  })
+}
+
+function image(src, className) {
+  const node = el('img', className)
+  node.src = src
+  node.alt = ''
+  return node
+}
+
+async function nightSlide({ film, index: position, total }, today) {
+  const { movie, date, going } = film
+  const poster = movie.poster
+    ? await loadImage([...new Set([largePoster(movie.poster), movie.poster])]).catch(() => null)
+    : null
+
+  const slide = el('div', 'slide')
+  if (poster) slide.append(image(poster, 'backdrop'))
+  slide.append(el('div', 'shade'))
+
+  const night = el('div', 'night')
+  night.append(poster ? image(poster, 'art') : el('div', 'art'))
+
+  const info = el('div', 'info')
+  const badge = position === 0 ? 'Next movie night' : `Coming up · ${position + 1} of ${total}`
+  info.append(
+    el('div', 'badge', badge),
+    el('h1', movie.title.length > 24 ? 'title long' : 'title', movie.title),
+    el('div', 'meta', [
+      movie.year,
+      movie.runtime_minutes && `${movie.runtime_minutes} min`,
+      movie.genres?.slice(0, 2).join(' / '),
+      movie.tomatometer != null && `🍅 ${movie.tomatometer}%`,
+    ].filter(Boolean).join('  ·  ')),
+    el('div', 'date', formatNightDate(date)),
+    el('div', 'countdown', countdownLabel(date, today))
+  )
+
+  const who = el('div', 'who')
+  if (going.length) {
+    const people = el('div', 'people')
+    for (const profile of going) {
+      const person = el('div', 'person')
+      person.append(image(avatarSrc(profile.avatar)), el('span', null, profile.name))
+      people.append(person)
+    }
+    who.append(el('div', 'who-label', 'Who’s coming'), people)
+  } else {
+    who.append(el('div', 'who-label', 'Who’s coming'), el('div', 'nobody', 'Waiting for replies…'))
+  }
+  info.append(who)
+  night.append(info)
+  slide.append(night)
+  return slide
+}
+
+async function posterSlide({ poster }) {
+  const url = await loadImage([poster.url])
+  const slide = el('div', 'slide')
+  slide.append(image(url, 'poster-image'))
+  return slide
+}
+
+function swap(key, element) {
+  const old = shown?.element
+  shown = element ? { key, element } : null
+  if (element) {
+    stage.append(element)
+    void element.offsetWidth // start the fade from transparent
+    element.classList.add('on')
+  }
+  if (old) {
+    old.classList.remove('on')
+    setTimeout(() => old.remove(), 1100)
+  }
+}
+
+// failed: how many slides in a row could not load, so a fully broken list doesn't spin.
+async function show(failed) {
+  clearTimeout(timer)
+  const today = todayISO()
+  const { config, plan } = data
+  const { settings } = config
+  const films = settings.showNights ? upcomingFilms(plan, today) : []
+  const playlist = buildPlaylist(films, config.posters)
+
+  if (!playlist.length) {
+    swap(null, null)
+    message.textContent = 'Nothing to show yet'
+    timer = setTimeout(show, 15_000, 0)
+    return
+  }
+
+  const slide = playlist[index % playlist.length]
+  const key = JSON.stringify([slide, today])
+  const seconds = slide.type === 'night' ? settings.nightSeconds : settings.seconds
+
+  if (shown?.key !== key) {
+    try {
+      swap(key, await (slide.type === 'night' ? nightSlide(slide, today) : posterSlide(slide)))
+    } catch {
+      index += 1
+      const count = failed + 1
+      if (count >= playlist.length) message.textContent = 'Posters could not be loaded'
+      timer = setTimeout(show, count >= playlist.length ? 15_000 : 0, count)
+      return
+    }
+  }
+  message.textContent = ''
+  timer = setTimeout(() => {
+    index += 1
+    show(0)
+  }, Math.max(3, Number(seconds) || 10) * 1000)
+}
+
+const assetsOf = (doc) =>
+  [...doc.querySelectorAll('script[src], link[rel="stylesheet"], link[rel="modulepreload"]')]
+    .map((node) => node.getAttribute('src') || node.getAttribute('href'))
+
+/** The stick never closes this page, so it has to notice a new deploy itself. */
+async function checkForUpdate() {
+  try {
+    const response = await fetch(location.pathname, { cache: 'no-store' })
+    if (!response.ok) return
+    const latest = new DOMParser().parseFromString(await response.text(), 'text/html')
+    if (assetsOf(latest).join() !== assetsOf(document).join()) location.reload()
+  } catch {
+    // Offline: try again next time.
+  }
+}
+
+async function keepOffline() {
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
+  await navigator.serviceWorker.register('/tv/sw.js', { scope: '/tv/' })
+  const cache = await caches.open('party-cinema-tv-v1')
+  await cache.addAll([location.pathname, ...assetsOf(document)])
+}
+
+window.addEventListener('resize', layout)
+try {
+  data = JSON.parse(localStorage.getItem(SAVED))
+} catch {
+  data = null
+}
+if (data) {
+  layout()
+  show(0)
+} else {
+  layout()
+}
+refresh()
+setInterval(checkForUpdate, UPDATE_CHECK_MS)
+keepOffline().catch(() => {})

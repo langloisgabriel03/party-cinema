@@ -1,0 +1,58 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #fff; cursor: none;
+  font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+
+/* main.js sizes the stage's font so it measures 100 x 56.25em (landscape) or the reverse
+   (portrait). Everything below is in em, so it scales the same on any TV, rotated or not. */
+#stage { position: absolute; top: 50%; left: 50%; width: 100vw; height: 100vh;
+  transform: translate(-50%, -50%); overflow: hidden; }
+#stage.r90 { width: 100vh; height: 100vw; transform: translate(-50%, -50%) rotate(90deg); }
+#stage.r270 { width: 100vh; height: 100vw; transform: translate(-50%, -50%) rotate(270deg); }
+
+#message { position: absolute; bottom: 8%; width: 100%; text-align: center; color: #888; font-size: 2em; }
+#message:empty { display: none; }
+
+.slide { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1s; }
+.slide.on { opacity: 1; }
+.poster-image { width: 100%; height: 100%; object-fit: contain; }
+.cover .poster-image { object-fit: cover; }
+
+.backdrop { position: absolute; top: -10%; left: -10%; width: 120%; height: 120%; object-fit: cover;
+  filter: blur(3em) brightness(0.45) saturate(1.3); }
+.shade { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: linear-gradient(180deg, rgba(0,0,0,.55), rgba(0,0,0,.15) 40%, rgba(0,0,0,.9)); }
+
+.night { position: relative; box-sizing: border-box; width: 100%; height: 100%; padding: 4em;
+  display: flex; align-items: center; justify-content: center; }
+.art { flex: none; width: 31em; height: 46.5em; margin-right: 5em; border-radius: 1.6em;
+  object-fit: cover; background: #222; box-shadow: 0 2em 5em rgba(0,0,0,.75), 0 0 0 .2em rgba(255,255,255,.14); }
+.info { flex: 1; min-width: 0; }
+
+.badge { display: inline-block; background: #e50914; border-radius: 3em; padding: .45em 1.3em;
+  font-size: 1.7em; font-weight: 800; letter-spacing: .18em; text-transform: uppercase;
+  box-shadow: 0 0 2em rgba(229,9,20,.6); }
+.title { margin: .35em 0 .1em; padding-bottom: .1em; font-size: 6em; line-height: 1.04; font-weight: 900;
+  text-shadow: 0 .08em .4em rgba(0,0,0,.6); display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3; overflow: hidden; }
+.title.long { font-size: 4.4em; }
+.meta { font-size: 1.8em; color: #c9c9c9; }
+.date { margin-top: .8em; font-size: 3.2em; font-weight: 700; }
+.countdown { font-size: 2.2em; font-weight: 700; color: #ffd166; }
+.who { margin-top: 3.2em; }
+.who-label { font-size: 1.6em; letter-spacing: .25em; text-transform: uppercase; color: #bbb; }
+.people { display: flex; flex-wrap: wrap; margin-top: 1.4em; }
+.person { width: 8.4em; margin-right: 1em; text-align: center; }
+.person img { width: 7.2em; height: 7.2em; border-radius: 50%; object-fit: cover;
+  box-shadow: 0 0 0 .3em #22c55e, 0 .8em 2em rgba(0,0,0,.6); }
+.person span { display: block; margin-top: .6em; font-size: 1.5em; font-weight: 700;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nobody { margin-top: .6em; font-size: 2.2em; }
+
+.portrait .night { flex-direction: column; justify-content: center; padding: 3.5em; text-align: center; }
+.portrait .art { width: 34em; height: 51em; margin: 0 0 3em; }
+.portrait .info { flex: none; width: 100%; }
+.portrait .title { font-size: 4.6em; -webkit-line-clamp: 2; }
+.portrait .title.long { font-size: 3.5em; }
+.portrait .date { margin-top: .5em; font-size: 2.8em; }
+.portrait .who { margin-top: 2.4em; }
+.portrait .people { justify-content: center; }
+.portrait .person { margin: 0 .5em; }

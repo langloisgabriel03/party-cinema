@@ -34,6 +34,14 @@ export function isAdmin(profile) {
   return String(profile?.name ?? '').trim().toLowerCase() === ADMIN_PROFILE_NAME
 }
 
+/** The profiles offered the TV posters page. Like isAdmin, not a security boundary: publishing
+ * has its own code (supabase/tv_schema.sql). */
+const POSTER_PROFILE_NAMES = ['nichon', 'gaybes']
+
+export function canManagePosters(profile) {
+  return POSTER_PROFILE_NAMES.includes(String(profile?.name ?? '').trim().toLowerCase())
+}
+
 /**
  * Asked for once per browser before the admin profile can be entered, then remembered (see
  * useAppStore's `adminUnlocked`).

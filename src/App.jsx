@@ -5,9 +5,11 @@ import Bracket from '@/pages/Bracket'
 import Dashboard from '@/pages/Dashboard'
 import Games from '@/pages/Games'
 import Movies from '@/pages/Movies'
+import Posters from '@/pages/Posters'
 import ProfileSelect from '@/pages/ProfileSelect'
 import Roulette from '@/pages/Roulette'
-import { useAppStore } from '@/store/useAppStore'
+import { canManagePosters, isAdmin } from '@/data/avatars'
+import { useAppStore, useCurrentProfile, useIsAdmin } from '@/store/useAppStore'
 
 /** Everything past the profile screen needs a selected profile. */
 function RequireProfile({ children }) {
@@ -20,6 +22,13 @@ function RequireProfile({ children }) {
   // would otherwise briefly bounce to "/" before the current profile is found.
   if (loading) return null
   return hasProfile ? children : <Navigate to="/" replace />
+}
+
+function RequirePosterManager({ children }) {
+  const profile = useCurrentProfile()
+  const admin = useIsAdmin()
+  const allowed = canManagePosters(profile) && (!isAdmin(profile) || admin)
+  return allowed ? children : <Navigate to="/dashboard" replace />
 }
 
 const router = createBrowserRouter(
@@ -38,6 +47,16 @@ const router = createBrowserRouter(
       element: (
         <RequireProfile>
           <Movies />
+        </RequireProfile>
+      ),
+    },
+    {
+      path: '/posters',
+      element: (
+        <RequireProfile>
+          <RequirePosterManager>
+            <Posters />
+          </RequirePosterManager>
         </RequireProfile>
       ),
     },
