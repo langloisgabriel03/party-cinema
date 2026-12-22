@@ -36,3 +36,11 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
           CHECK: ${{ inputs.check }}
+      # Re-reads the scores of the longest-unrefreshed movies. Updating rows needs the
+      # service_role key (anon has no UPDATE): add it as a repo secret.
+      - run: node scripts/refresh-scores.mjs
+        if: ${{ !cancelled() && !inputs.check }}
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}

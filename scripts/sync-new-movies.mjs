@@ -18,6 +18,7 @@
 // MAX_NEW (default 20), REQUEST_DELAY_MS (default 1500), CHECK="slug another_slug" (print what is
 // read from those RT pages and stop -- for when RT changes its markup; touches no database).
 
+import { fileURLToPath } from 'node:url'
 import { createClient } from '@supabase/supabase-js'
 
 const USER_AGENT =
@@ -32,7 +33,7 @@ const DRY_RUN = Boolean(process.env.DRY_RUN) && process.env.DRY_RUN !== '0'
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-async function getHtml(url) {
+export async function getHtml(url) {
   const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT, Accept: 'text/html' } })
   if (!res.ok) throw new Error(`${url} -> HTTP ${res.status}`)
   return res.text()
@@ -107,7 +108,7 @@ function sizedPosterImage(url) {
   return current ? `https://resizing.flixster.com/-/400x600/v2/${current}` : null
 }
 
-function scrapeMovie(html, url) {
+export function scrapeMovie(html, url) {
   const scorecard = findJsonScript(html, 'media-scorecard-json') ?? {}
   const hero = findJsonScript(html, 'media-hero-json') ?? {}
   const ld = findLdJson(html)
@@ -184,7 +185,7 @@ const rtUrl = (rtSlug) => `https://www.rottentomatoes.com/m/${rtSlug}`
 const catalogSlug = (rtSlug) => `rt-${rtSlug.replaceAll('_', '-')}`
 
 /** Runs a Supabase query, trying again after a pause: the free tier has slow moments. */
-async function query(build) {
+export async function query(build) {
   for (const wait of [3000, 10_000, null]) {
     const result = await build()
     if (!result.error || result.error.code === '23505') return result
@@ -299,7 +300,10 @@ async function main() {
   console.log(`Done. ${DRY_RUN ? 'Would add' : 'Added'} ${added} new movie(s).`)
 }
 
-main().catch((error) => {
-  console.error(error)
-  process.exit(1)
-})
+// Only when run directly: refresh-scores.mjs imports the helpers above.
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  main().catch((error) => {
+    console.error(error)
+    process.exit(1)
+  })
+}

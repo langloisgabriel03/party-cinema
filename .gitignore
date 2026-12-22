@@ -20,3 +20,7 @@ Thumbs.db
 .idea
 .vscode/*
 !.vscode/extensions.json
+
+# Score-refresh pipeline: local database (too big for GitHub) and Python caches
+pipeline/data/
+__pycache__/
