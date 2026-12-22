@@ -13,7 +13,7 @@ import { formatNightDate, todayISO } from '@/data/dates'
 import { countdownLabel, coverUrl, largePoster, monthsAhead, slideSeconds, TV_MONTHS_AHEAD, tvPlaylist, upcomingFilms, youtubeId } from '@/data/tv'
 import { supabase, supabaseConfigured } from '@/lib/supabaseClient'
 import { fetchPreviewConfig, fetchTvConfig, fetchTvStamp } from '@/lib/tvScreen'
-import { playVideo } from '@/tv/video'
+import { keepVideos, playVideo } from '@/tv/video'
 
 const REFRESH_MS = 60_000
 const PUBLISHED_CHECK_MS = 10_000
@@ -88,6 +88,7 @@ function apply(config, plan) {
   data = { config, plan }
   if (!PREVIEW) localStorage.setItem(SAVED, JSON.stringify(data))
   layout()
+  if (!PREVIEW) keepVideos(config.posters)
   if (coverUrl(before) !== coverUrl(config)) {
     index = 0 // at once, and the slideshow starts from the top
     show(0)
@@ -97,7 +98,7 @@ function apply(config, plan) {
   if (coverUrl(config)) preload(playlistFor({ config: { ...config, cover: null }, plan })[0])
 }
 
-/** Has the first slide ready behind the cover, so it appears the moment of the reveal. */
+/** Has a slide's poster loaded before its turn, or behind the cover before the reveal. */
 function preload(slide) {
   const url = slide?.type === 'night' ? slide.film.movie.poster : slide?.poster.url
   if (url) loadImage(slide.type === 'poster' ? [url] : [...new Set([largePoster(url), url])]).catch(() => {})
@@ -141,7 +142,8 @@ function loadImage(urls) {
   const [url, ...others] = urls
   return new Promise((resolve, reject) => {
     const image = new Image()
-    image.onload = () => resolve(url)
+    // Decoded too, or a big poster would hold up the start of the fade.
+    image.onload = () => image.decode().catch(() => {}).then(() => resolve(url))
     image.onerror = () => (others.length ? loadImage(others).then(resolve, reject) : reject(new Error(url)))
     image.src = url
   })
@@ -253,6 +255,7 @@ async function videoSlide({ poster: item }) {
   if (facts.childNodes.length) words.append(facts)
 
   const box = el('div', `screen ${item.crop || 'fill'}`)
+  if (hero) box.append(image(hero, 'still'))
   cinema.append(words, box)
   if (item.details) cinema.append(el('p', 'details', item.details))
   slide.append(cinema)
@@ -269,7 +272,8 @@ function swap(key, element) {
     element.classList.add('on')
   }
   if (old) {
-    old.classList.remove('on')
+    // Stays underneath while the new slide fades in: fading both at once dips to dark.
+    if (!element) old.classList.remove('on')
     setTimeout(() => old.remove(), 1100)
   }
 }
@@ -291,6 +295,7 @@ async function show(failed) {
 
   const slide = playlist[index % playlist.length]
   const key = JSON.stringify([slide, today])
+  preload(playlist[(index + 1) % playlist.length])
 
   if (slide.type === 'video') {
     let played = false

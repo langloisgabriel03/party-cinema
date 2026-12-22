@@ -1,5 +1,5 @@
 # Used by apk-check.yml, with an emulator running: `screenshots`, `restart` (timings) or
-# `posters-*` (does the page load after a restart; the API 30 WebView is too old to run it). kiosk.apk is the released app, built on another
+# `transitions` (films the changes between slides) or `posters-*` (does the page load after a restart; the API 30 WebView is too old to run it). kiosk.apk is the released app, built on another
 # machine; installing today's build over it fails unless both carry the same signing key.
 set -u
 APP=io.github.movieposter
@@ -27,6 +27,23 @@ for i in $(seq -w 1 22); do
 done
 adb logcat -d | grep -iE "chromium|MediaPlayer|AndroidRuntime|movieposter" | tail -300 > shots/log.txt
 adb shell dumpsys webviewupdate | grep -i "current webview" >> shots/log.txt
+
+elif [ "$1" = transitions ]; then
+update
+adb root; sleep 3
+adb shell am start -W -n $APP/.MainActivity
+sleep 20
+adb forward tcp:9222 localabstract:webview_devtools_remote_$(adb shell pidof $APP | tr -d '\r')
+node .github/short-slides.mjs
+for i in $(seq 1 24); do # the videos are saved on the device in the background
+  sleep 5
+  [ "$(adb shell ls /data/data/$APP/cache/videos 2>/dev/null | grep -vc part)" -ge 3 ] && break
+done
+adb shell ls -la /data/data/$APP/cache/videos
+adb shell screenrecord --size 1280x720 --bit-rate 12000000 --time-limit 75 /sdcard/t.mp4
+adb pull /sdcard/t.mp4 shots/transitions.mp4
+adb logcat -d | grep -iE "AndroidRuntime|MediaPlayer.*(rror)|chromium.*CONSOLE" | tail -40 > shots/log.txt
+cat shots/log.txt
 
 else
 

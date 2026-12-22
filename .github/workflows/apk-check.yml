@@ -14,6 +14,7 @@ jobs:
       matrix:
         include: # Fire OS 8 is Android 11 (30); the newer image has a newer WebView
           - { part: screenshots, api: 34 }
+          - { part: transitions, api: 34 }
           - { part: restart, api: 30 }
           - { part: posters-31, api: 31 }
           - { part: posters-33, api: 33 }

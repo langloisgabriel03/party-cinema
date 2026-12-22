@@ -22,12 +22,14 @@ function loadYoutubeApi() {
 // Both players start with sound when asked, and fall back to muted if the browser refuses:
 // a silent trailer beats a black screen. The Fire TV app allows sound; a desktop tab may not.
 
-function filePlayer(url, box, sound, fail) {
+function filePlayer({ video: url, sound, from }, box, fail) {
   const video = document.createElement('video')
   video.playsInline = true
   video.muted = !sound
   video.onerror = () => fail(new Error('Could not load the video file'))
+  video.onplaying = () => video.classList.add('on')
   video.src = url
+  if (from) video.currentTime = Number(from)
   box.append(video)
   const play = () => video.play()
   play().catch((error) => {
@@ -43,10 +45,18 @@ function filePlayer(url, box, sound, fail) {
     destroy: () => {
       video.onerror = null
       video.pause()
-      video.removeAttribute('src')
-      video.load() // frees the decoder; a Fire Stick has very few
+      setTimeout(() => {
+        video.removeAttribute('src')
+        video.load() // frees the decoder, once the slide has faded with its last picture
+      }, 1100)
     },
   }
+}
+
+/** Has the Fire TV app save the slideshow's videos, so they start at once. */
+export function keepVideos(posters) {
+  const links = posters.filter((p) => p.enabled && p.kind === 'video' && !youtubeId(p.video)).map((p) => p.video)
+  window.TvPlayer?.keep?.(JSON.stringify(links))
 }
 
 /** The Fire TV app's own player (VideoLayer.java): its WebView shows a rotated video black. */
@@ -54,6 +64,7 @@ function appPlayer(item, box, fail) {
   const app = window.TvPlayer
   const { left, top, width, height } = box.getBoundingClientRect()
   const rotate = Number(document.getElementById('stage').className.match(/\br(90|270)\b/)?.[1] ?? 0)
+  app.startAt?.(Number(item.from) || 0)
   app.play(
     item.video,
     left / innerWidth, top / innerHeight, width / innerWidth, height / innerHeight,
@@ -131,13 +142,14 @@ export function playVideo(item, box) {
       ? await youtubePlayer(id, box, item.sound, settle.reject)
       : window.TvPlayer
         ? appPlayer(item, box, settle.reject)
-        : filePlayer(item.video, box, item.sound, settle.reject)
+        : filePlayer(item, box, settle.reject)
     if (stopped) return created.destroy()
     player = created
 
     // Home button on the remote: don't keep talking in the background.
     document.addEventListener('visibilitychange', onVisibility)
 
+    const from = id ? 0 : Number(item.from) || 0
     let last = 0
     let moved = Date.now()
     poll = setInterval(() => {
@@ -148,7 +160,10 @@ export function playVideo(item, box) {
         moved = Date.now()
       }
       // Leave just before the end, so YouTube's "more videos" screen never shows.
-      const end = Math.min(duration > 0 ? duration - 0.6 : Infinity, Number(item.seconds) || Infinity)
+      const end = Math.min(
+        duration > 0 ? duration - 0.6 : Infinity,
+        item.seconds ? from + Number(item.seconds) : Infinity
+      )
       if (time > 0 && time >= end) settle.resolve()
       else if (Date.now() - moved > STALLED_MS) settle.reject(new Error('Video stalled'))
     }, POLL_MS)

@@ -1,8 +1,10 @@
 package io.github.movieposter;
 
+import android.graphics.Bitmap;
 import android.graphics.Outline;
 import android.graphics.SurfaceTexture;
 import android.media.MediaPlayer;
+import android.os.Build;
 import android.view.Gravity;
 import android.view.Surface;
 import android.view.TextureView;
@@ -10,6 +12,15 @@ import android.view.View;
 import android.view.ViewOutlineProvider;
 import android.webkit.JavascriptInterface;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 /**
  * Plays a video slide's file on top of the page, in the box the page leaves for it.
@@ -18,10 +29,19 @@ import android.widget.FrameLayout;
  * restaurant screen needs it rotated. A TextureView is an ordinary view, so it can be all three.
  * The page calls the @JavascriptInterface methods (as `TvPlayer`, see src/tv/video.js) on its own
  * thread; everything touching views or the player is posted to the UI thread.
+ *
+ * A Fire Stick can't be trusted with two players at once, so between two videos the old one's last
+ * picture is held as a still image until the new one has something to show.
  */
 class VideoLayer {
     private final FrameLayout root;
+    private static final int FADE_MS = 700;
+    private static final int HOLD_MS = 2000; // for a slow start; then the page's own still shows
+
+    private final VideoCache cache;
     private FrameLayout box; // clips the picture to the page's frame
+    private TextureView picture;
+    private FrameLayout still; // the previous box, now holding only its last picture
     private MediaPlayer player;
     private boolean prepared;
     private boolean paused;
@@ -31,9 +51,30 @@ class VideoLayer {
     private double time;
     private double duration;
     private boolean failed;
+    private double startAt;
 
     VideoLayer(FrameLayout root) {
         this.root = root;
+        cache = new VideoCache(root.getContext().getCacheDir());
+    }
+
+    /** A JSON list of every video link in the slideshow: saved on the stick ahead of time. */
+    @JavascriptInterface
+    public void keep(String links) {
+        Set<String> urls = new LinkedHashSet<>();
+        try {
+            JSONArray list = new JSONArray(links);
+            for (int i = 0; i < list.length(); i++) urls.add(list.getString(i));
+        } catch (JSONException error) {
+            return;
+        }
+        cache.keep(urls);
+    }
+
+    /** Where the next play() starts, in seconds: skips a black opening. */
+    @JavascriptInterface
+    public synchronized void startAt(double seconds) {
+        startAt = seconds;
     }
 
     /** x, y, width and height are fractions of the screen; rotate is 0, 90 or 270. */
@@ -41,13 +82,18 @@ class VideoLayer {
     public void play(String url, double x, double y, double width, double height, int rotate,
             String crop, boolean sound) {
         int mine = newSession();
-        root.post(() -> start(mine, url, x, y, width, height, rotate, crop, sound));
+        int from;
+        synchronized (this) {
+            from = (int) Math.round(startAt * 1000);
+            startAt = 0;
+        }
+        root.post(() -> start(mine, url, x, y, width, height, rotate, crop, sound, from));
     }
 
     @JavascriptInterface
     public void stop() {
         newSession();
-        root.post(this::release);
+        root.post(this::leave);
     }
 
     @JavascriptInterface
@@ -97,8 +143,8 @@ class VideoLayer {
     }
 
     private void start(int mine, String url, double x, double y, double width, double height,
-            int rotate, String crop, boolean sound) {
-        release();
+            int rotate, String crop, boolean sound, int from) {
+        leave();
         if (!current(mine)) return;
         if (!url.startsWith("https://")) {
             fail(mine);
@@ -120,14 +166,28 @@ class VideoLayer {
             }
         });
         frame.setClipToOutline(true);
+        frame.setBackgroundColor(0xff000000);
         frame.setAlpha(0);
         box = frame;
+        FrameLayout held = still;
+        if (held != null) {
+            FrameLayout.LayoutParams old = (FrameLayout.LayoutParams) held.getLayoutParams();
+            if (old.width == boxWidth && old.height == boxHeight && old.leftMargin == place.leftMargin
+                    && old.topMargin == place.topMargin) {
+                held.animate().cancel();
+                held.setAlpha(1);
+                root.postDelayed(() -> fadeAway(held), HOLD_MS);
+            }
+        }
 
         MediaPlayer media = new MediaPlayer();
         player = media;
         TextureView picture = new TextureView(root.getContext());
+        this.picture = picture;
         picture.setRotation(rotate);
         picture.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+            private boolean shown;
+
             @Override
             public void onSurfaceTextureAvailable(SurfaceTexture texture, int w, int h) {
                 if (player != media) return;
@@ -147,8 +207,10 @@ class VideoLayer {
 
             @Override
             public void onSurfaceTextureUpdated(SurfaceTexture texture) {
-                // First real frame: fade in together with the slide.
-                if (frame.getAlpha() == 0) frame.animate().alpha(1).setDuration(400);
+                // First real frame: fade in over whatever was there.
+                if (shown) return;
+                shown = true;
+                frame.animate().alpha(1).setDuration(FADE_MS).withEndAction(() -> drop(held));
             }
         });
         frame.addView(picture, new FrameLayout.LayoutParams(boxWidth, boxHeight, Gravity.CENTER));
@@ -169,16 +231,28 @@ class VideoLayer {
         media.setOnPreparedListener(mp -> {
             if (player != media) return;
             prepared = true;
+            if (from > 0) {
+                if (Build.VERSION.SDK_INT >= 26) media.seekTo(from, MediaPlayer.SEEK_CLOSEST);
+                else media.seekTo(from);
+            }
             if (!paused) media.start();
             tick(mine, media);
         });
+        File saved = cache.find(url);
         media.setOnErrorListener((mp, what, extra) -> {
+            if (saved != null) cache.forget(url); // streamed next time
             fail(mine);
             return true;
         });
         try {
             media.setVolume(sound ? 1 : 0, sound ? 1 : 0);
-            media.setDataSource(url);
+            if (saved == null) {
+                media.setDataSource(url);
+            } else {
+                try (FileInputStream file = new FileInputStream(saved)) {
+                    media.setDataSource(file.getFD());
+                }
+            }
             media.prepareAsync();
         } catch (Exception error) {
             fail(mine);
@@ -199,7 +273,49 @@ class VideoLayer {
         else player.start();
     }
 
-    /** UI thread only. */
+    /** Stops the video but leaves its last picture, fading out along with the slide. */
+    private void leave() {
+        if (box == null) return; // play() right after stop(): the still must stay
+        Bitmap last = null;
+        if (box.getAlpha() > 0) {
+            try {
+                double scale = Math.min(1, 1280.0 / Math.max(picture.getWidth(), picture.getHeight()));
+                last = picture.getBitmap(Math.max(1, (int) (picture.getWidth() * scale)),
+                        Math.max(1, (int) (picture.getHeight() * scale)));
+            } catch (RuntimeException | OutOfMemoryError error) {
+                // No still, then: the slide changes as it would without one.
+            }
+        }
+        if (last == null) {
+            release();
+            return;
+        }
+        ImageView image = new ImageView(root.getContext());
+        image.setImageBitmap(last);
+        image.setScaleType(ImageView.ScaleType.FIT_XY);
+        image.setRotation(picture.getRotation());
+        FrameLayout frame = box;
+        frame.addView(image, picture.getLayoutParams());
+        frame.removeView(picture);
+        frame.animate().cancel();
+        frame.setAlpha(1);
+        box = null; // so release() keeps it on screen
+        release();
+        still = frame;
+        fadeAway(frame);
+    }
+
+    private void fadeAway(FrameLayout frame) {
+        if (frame == still) frame.animate().alpha(0).setDuration(FADE_MS).withEndAction(() -> drop(frame));
+    }
+
+    private void drop(FrameLayout frame) {
+        if (frame == null) return;
+        root.removeView(frame);
+        if (frame == still) still = null;
+    }
+
+    /** Clears everything at once. UI thread only. */
     void release() {
         MediaPlayer old = player;
         player = null;
@@ -207,5 +323,7 @@ class VideoLayer {
         if (old != null) old.release();
         if (box != null) root.removeView(box);
         box = null;
+        picture = null;
+        drop(still);
     }
 }
