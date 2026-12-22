@@ -163,8 +163,10 @@ function scrapeMovie(html: string, url: string): ScrapedMovie {
   }
 
   const scoreOf = (key: 'criticsScore' | 'audienceScore'): number | null => {
-    const raw = (scorecard[key] as Record<string, unknown> | undefined)?.score
-    return typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : null
+    // "87%" since late 2026; a bare "87" under `score` before that.
+    const block = scorecard[key] as Record<string, unknown> | undefined
+    const raw = String(block?.scorePercent ?? block?.score ?? '')
+    return /^\d+%?$/.test(raw) ? parseInt(raw, 10) : null
   }
 
   const audienceScoreBlock = (scorecard.audienceScore as Record<string, unknown>) ?? {}

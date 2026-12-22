@@ -121,8 +121,9 @@ function scrapeMovie(html, url) {
   }
 
   const scoreOf = (key) => {
-    const raw = scorecard[key]?.score
-    return typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : null
+    // "87%" since late 2026; a bare "87" under `score` before that.
+    const raw = scorecard[key]?.scorePercent ?? scorecard[key]?.score
+    return /^\d+%?$/.test(raw ?? '') ? parseInt(raw, 10) : null
   }
   const names = (list) =>
     Array.isArray(list) ? list.map((p) => p?.name).filter(Boolean) : []
