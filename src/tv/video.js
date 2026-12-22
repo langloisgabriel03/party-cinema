@@ -62,9 +62,10 @@ export function keepVideos(posters) {
 /** The Fire TV app's own player (VideoLayer.java): its WebView shows a rotated video black. */
 function appPlayer(item, box, fail) {
   const app = window.TvPlayer
-  box.classList.add('native')
   const { left, top, width, height } = box.getBoundingClientRect()
   const rotate = Number(document.getElementById('stage').className.match(/\br(90|270)\b/)?.[1] ?? 0)
+  // Reloading the page hides it, which paused the player for good: nothing played until a restart.
+  if (!document.hidden) app.resume()
   app.startAt?.(Number(item.from) || 0)
   app.play(
     item.video,
@@ -158,8 +159,8 @@ export function playVideo(item, box) {
     poll = setInterval(() => {
       const time = player.time()
       const duration = player.duration()
-      // Only now does the frame appear: until then the poster behind it shows.
-      if (player.visible()) box.closest('.slide').classList.add('playing')
+      // Without a first picture, the frame only appears now.
+      if (player.visible()) box.closest('.slide').classList.add('framed')
       if (time !== last || document.hidden) {
         last = time
         moved = Date.now()

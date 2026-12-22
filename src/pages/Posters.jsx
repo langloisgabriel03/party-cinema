@@ -7,8 +7,9 @@ import TvPreviewDialog from '@/components/TvPreviewDialog'
 import VideoSlideFields from '@/components/VideoSlideFields'
 import { formatNightDate, todayISO } from '@/data/dates'
 import { groupWatchlist, referencedMovieIds } from '@/data/plan'
-import { coverUrl, isPlayableVideo, upcomingFilms, youtubeId } from '@/data/tv'
+import { coverUrl, isPlayableVideo, stillKey, upcomingFilms, youtubeId } from '@/data/tv'
 import { fetchTvConfig, publishCover, publishTvConfig } from '@/lib/tvScreen'
+import { takeStill } from '@/lib/videoStill'
 import { useAppStore } from '@/store/useAppStore'
 import { useMovieCatalogStore } from '@/store/useMovieCatalogStore'
 import { usePlanStore } from '@/store/usePlanStore'
@@ -144,8 +145,15 @@ export default function Posters() {
       await saving.current
       // The reveal box is saved on its own, maybe from another phone since this page opened.
       const { cover } = await fetchTvConfig()
-      await publishTvConfig({ ...config, cover })
-      setConfig((now) => ({ ...now, cover }))
+      // Each new video's first picture, shown on the TV while the video loads. Never a reason not to publish.
+      const posters = await Promise.all(config.posters.map(async (poster) => {
+        if (poster.kind !== 'video' || !poster.enabled || youtubeId(poster.video) || poster.still?.of === stillKey(poster)) return poster
+        const src = await takeStill(poster.video, Number(poster.from) || 0).catch(() => null)
+        return src ? { ...poster, still: { of: stillKey(poster), src } } : poster
+      }))
+      await publishTvConfig({ ...config, posters, cover })
+      // Slides changed while this was busy keep their changes.
+      setConfig((now) => ({ ...now, posters: now.posters.map((p) => posters[config.posters.indexOf(p)] ?? p), cover }))
       setDirty(false)
       setStatus(coverUrl({ cover }) ? 'Published ✔ Hidden until you switch the reveal poster off.' : 'Published ✔ The TV updates in a few seconds.')
     } catch (error) {

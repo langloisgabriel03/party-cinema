@@ -6,12 +6,15 @@ import {
   isPlayableVideo,
   largePoster,
   monthsAhead,
-  slideSeconds,
   movieSlideFields,
   normalizeConfig,
+  slideSeconds,
+  stillKey,
+  stillUrls,
+  tvPlaylist,
+  tvSize,
   upcomingFilms,
   youtubeId,
-  tvPlaylist,
 } from '@/data/tv'
 
 const movies = [1, 2, 3, 4].map((id) => ({ id, title: `Film ${id}` }))
@@ -139,5 +142,23 @@ describe('video slides', () => {
     expect(slideSeconds({ type: 'poster', poster: {} }, settings)).toBe(10)
     expect(slideSeconds({ type: 'poster', poster: { seconds: 1 } }, settings)).toBe(3)
     expect(slideSeconds({ type: 'night' }, settings)).toBe(15)
+  })
+})
+
+describe('pictures for the TV', () => {
+  const video = 'https://cdn.shopify.com/videos/c/o/v/0123456789abcdef0123456789abcdef.mp4'
+
+  it('asks Shopify for a poster at the TV size, and leaves other links alone', () => {
+    expect(tvSize('https://cdn.shopify.com/s/files/1/2/files/a.png?v=3')).toBe('https://cdn.shopify.com/s/files/1/2/files/a.png?v=3&width=1440')
+    expect(tvSize('https://cdn.shopify.com/s/files/1/2/files/a.png?width=500')).toBe('https://cdn.shopify.com/s/files/1/2/files/a.png?width=500')
+    expect(tvSize('https://example.com/a.png')).toBe('https://example.com/a.png')
+  })
+
+  it("uses a video's saved first picture only for that link and start", () => {
+    const still = { of: stillKey({ video }), src: 'data:image/jpeg;base64,x' }
+    expect(stillUrls({ video, still })).toEqual([still.src, '/tv/stills/0123456789abcdef0123456789abcdef.jpg'])
+    expect(stillUrls({ video, from: 5, still })).toEqual([])
+    expect(stillUrls({ video: 'https://example.com/b.mp4', still })).toEqual([])
+    expect(stillUrls({ url: 'https://example.com/a.png' })).toEqual([])
   })
 })

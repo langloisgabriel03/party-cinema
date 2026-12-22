@@ -77,31 +77,25 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color:
 .score img { width: 3em; height: 3em; margin-right: .6em; }
 .score b { font-size: 2.3em; }
 
-.screen { --height: 35.5em; position: relative; height: var(--height); overflow: hidden; border-radius: .8em;
-  opacity: 0; transition: opacity .7s; }
-/* No empty frame while a video loads: just the poster behind, until it has a picture. */
-.playing .screen { opacity: 1; background: #000; box-shadow: 0 0 0 1px rgba(255,255,255,.18), 0 2em 5em rgba(0,0,0,.8); }
-.playing .screen.native { background: none; } /* the app draws the video on top of the page */
-.screen video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.screen { --height: 35.5em; position: relative; height: var(--height); overflow: hidden; background: #000; border-radius: .8em;
+  opacity: 0; transition: opacity .7s;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.18), 0 2em 5em rgba(0,0,0,.8); }
+.framed .screen { opacity: 1; } /* never an empty frame: it has the video's first picture, or waits for the video */
+.screen .still { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+.screen video { position: relative; display: block; width: 100%; height: 100%; object-fit: cover; }
 /* A YouTube player can't object-fit, so it is made 16:9 at full height and centred. */
 .screen iframe { position: absolute; top: 0; left: 50%; height: 100%; width: calc(var(--height) * 16 / 9);
   margin-left: calc(var(--height) * -8 / 9); border: 0; }
 /* Widescreen trailers carry black bars inside the picture (2.39:1 in 16:9). */
-.screen.bars video, .screen.bars iframe { transform: scale(1.38); }
+.screen.bars .still, .screen.bars video, .screen.bars iframe { transform: scale(1.38); }
 .screen.whole { --height: 29.8em; }
-.screen.whole video { object-fit: contain; }
+.screen.whole .still, .screen.whole video { object-fit: contain; }
 .details { position: relative; margin: 1.2em 0 0; font-size: 1.7em; line-height: 1.45; color: #d9d7e2; white-space: pre-line;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 
-.portrait .hero { width: 100%; height: 84.4em; }
-/* Dark behind the words, lighter below them; dark all the way down once the video is there. */
+.portrait .hero { width: 100%; height: 74em; }
 .portrait .hero-fade { background: linear-gradient(180deg, transparent calc(var(--words, 40%) - 9%),
-  rgba(6,5,12,.8) calc(var(--words, 40%) + 7%), rgba(6,5,12,.75) 58%, rgba(6,5,12,.1) 65%, rgba(6,5,12,0) 76%, #06050c 84.4%); }
-.portrait .hero-fade::after { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-  background: linear-gradient(180deg, transparent calc(var(--words, 40%) + 7%), #06050c 66%);
-  opacity: 0; }
-/* Fades in only: the app removes its video at once, and the poster must be bright behind it. */
-.portrait .playing .hero-fade::after { opacity: 1; transition: opacity .7s; }
+  rgba(6,5,12,.8) calc(var(--words, 40%) + 7%), #06050c 66%); }
 .portrait .cinema { display: flex; flex-direction: column; justify-content: flex-end; padding: 0 3.3em 3.8em; }
 .portrait .cinema .words { align-self: auto; }
 .portrait .screen { flex: none; margin-top: 1.9em; --height: 34.5em; }

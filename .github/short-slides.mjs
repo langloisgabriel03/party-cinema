@@ -3,7 +3,7 @@
 const [page] = await (await fetch('http://localhost:9222/json')).json()
 const socket = new WebSocket(page.webSocketDebuggerUrl)
 await new Promise((resolve) => (socket.onopen = resolve))
-const expression = `(() => {
+const expression = process.argv[2] === 'reload' ? 'setTimeout(() => location.reload(), 100)' : `(() => {
   const real = window.fetch
   window.fetch = async (...args) => {
     const response = await real(...args)

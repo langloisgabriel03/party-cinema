@@ -40,6 +40,8 @@ adb shell am start -W -n $APP/.MainActivity
 wait
 adb pull /sdcard/first.mp4 shots/first.mp4 # nothing saved yet: straight from the internet
 adb forward tcp:9222 localabstract:webview_devtools_remote_$(adb shell pidof $APP | tr -d '\r')
+node .github/short-slides.mjs reload # like after a deploy: the videos must still play
+sleep 12
 node .github/short-slides.mjs
 [ "$1" = transitions ] && for i in $(seq 1 24); do # the videos are saved on the device in the background
   sleep 5

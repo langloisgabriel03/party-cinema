@@ -118,6 +118,18 @@ export function tvSize(url) {
   return sized.href
 }
 
+/** What a video's saved first picture belongs to: another link or start needs another picture. */
+export const stillKey = (poster) => `${poster.video}@${Number(poster.from) || 0}`
+
+/** Where a video's first picture may be: taken when it was published, or kept with this site. */
+export function stillUrls(poster) {
+  const urls = []
+  if (poster.still?.of === stillKey(poster)) urls.push(poster.still.src)
+  const file = poster.video?.match(/\/([0-9a-f]{32})\.mp4$/)?.[1]
+  if (file && !Number(poster.from)) urls.push(`/tv/stills/${file}.jpg`)
+  return urls
+}
+
 /** The id in any of YouTube's link shapes, or null when it isn't a YouTube link. */
 export function youtubeId(link) {
   let url

@@ -10,7 +10,7 @@ import tomatoFresh from '@/assets/icons/tomato-fresh.svg'
 import tomatoRotten from '@/assets/icons/tomato-rotten.svg'
 import { avatarSrc } from '@/data/avatars'
 import { formatNightDate, todayISO } from '@/data/dates'
-import { countdownLabel, coverUrl, largePoster, monthsAhead, slideSeconds, TV_MONTHS_AHEAD, tvPlaylist, tvSize, upcomingFilms, youtubeId } from '@/data/tv'
+import { countdownLabel, coverUrl, largePoster, monthsAhead, slideSeconds, stillUrls, TV_MONTHS_AHEAD, tvPlaylist, tvSize, upcomingFilms, youtubeId } from '@/data/tv'
 import { supabase, supabaseConfigured } from '@/lib/supabaseClient'
 import { fetchPreviewConfig, fetchTvConfig, fetchTvStamp } from '@/lib/tvScreen'
 import { keepVideos, playVideo } from '@/tv/video'
@@ -76,9 +76,11 @@ function playlistFor({ config, plan }) {
 
 async function refresh() {
   const mine = ++latest
+  // The published slides carry pictures, so they are only downloaded again when they changed.
+  const unchanged = data && !PREVIEW && (await fetchTvStamp().catch(() => null)) === data.config.updatedAt
   // Fetched separately so a calendar outage doesn't freeze the posters, and vice versa.
   const [config, plan] = await Promise.all([
-    (PREVIEW ? fetchPreviewConfig() : fetchTvConfig()).catch(() => data?.config),
+    (PREVIEW ? fetchPreviewConfig() : unchanged ? Promise.resolve(data.config) : fetchTvConfig()).catch(() => data?.config),
     (supabaseConfigured ? fetchPlan() : Promise.reject(new Error('not configured'))).catch(() => data?.plan),
   ])
   if (config && mine === latest) apply(config, plan ?? EMPTY_PLAN)
@@ -237,8 +239,8 @@ const hasScore = (value) => value != null && value !== ''
 /** Resolves to the slide plus `box`, the empty screen the video goes into once visible. */
 async function videoSlide({ poster: item }) {
   const id = youtubeId(item.video)
-  const stills = id ? ['maxresdefault', 'hqdefault'].map((size) => `https://i.ytimg.com/vi/${id}/${size}.jpg`) : []
-  const art = item.url ? [...posterUrls(largePoster(item.url)), item.url, ...stills] : stills
+  const thumbnails = id ? ['maxresdefault', 'hqdefault'].map((size) => `https://i.ytimg.com/vi/${id}/${size}.jpg`) : []
+  const art = item.url ? [...posterUrls(largePoster(item.url)), item.url, ...thumbnails] : thumbnails
   const hero = art.length ? await loadImage(art).catch(() => null) : null
 
   const slide = el('div', 'slide')
@@ -260,6 +262,13 @@ async function videoSlide({ poster: item }) {
   if (facts.childNodes.length) words.append(facts)
 
   const box = el('div', `screen ${item.crop || 'fill'}`)
+  // The video's own first picture, so it only has to start moving.
+  const stills = stillUrls(item)
+  const first = stills.length ? await loadImage(stills).catch(() => null) : null
+  if (first) {
+    box.append(image(first, 'still'))
+    slide.classList.add('framed')
+  }
   cinema.append(words, box)
   if (item.details) cinema.append(el('p', 'details', item.details))
   slide.append(cinema)
@@ -276,7 +285,11 @@ function swap(key, element) {
     element.classList.add('on')
   }
   if (old) {
-    old.classList.remove('playing') // the poster is there again, not an empty black frame
+    // An app that takes its video away at once uncovers this frame: show what comes next there.
+    const still = old.querySelector('.still')
+    const next = element?.querySelector('.still')
+    if (still && next) still.src = next.src
+    if (!still) old.classList.remove('framed')
     // Stays underneath while the new slide fades in: fading both at once dips to dark.
     if (!element) old.classList.remove('on')
     setTimeout(() => old.remove(), 1100)
