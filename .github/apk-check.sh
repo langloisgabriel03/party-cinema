@@ -1,4 +1,5 @@
-# Used by apk-check.yml, with an emulator running: `screenshots` or `restart`. kiosk.apk is the released app, built on another
+# Used by apk-check.yml, with an emulator running: `screenshots`, `restart` (timings) or
+# `posters-*` (does the page load after a restart; the API 30 WebView is too old to run it). kiosk.apk is the released app, built on another
 # machine; installing today's build over it fails unless both carry the same signing key.
 set -u
 APP=io.github.movieposter
@@ -46,11 +47,15 @@ boots() {
     echo "== $1, permission $2, restart $n"
     adb logcat -d -v uptime | grep -E "ActivityTaskManager: (START|Displayed)|ActivityManager: (Start proc.*$APP|Finished processing BOOT)|BootReceiver|FATAL|AndroidRuntime.*movieposter|movieposter.*(crash|ANR)" | cut -c1-210 | head -24
     echo "in front now:$(top)"
+    adb logcat -d | grep -E "chromium.*(CONSOLE|ERROR)" | cut -c1-260 | sort -u -k7 | head -6
   done
 }
-adb install kiosk.apk
-boots released allow
+adb shell dumpsys webviewupdate | grep -i "current webview"
+if [ "$1" = restart ]; then
+  adb install kiosk.apk
+  boots released allow
+fi
 update
 boots new allow
-boots new deny
+if [ "$1" = restart ]; then boots new deny; fi
 fi
