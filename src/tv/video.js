@@ -49,6 +49,28 @@ function filePlayer(url, box, sound, fail) {
   }
 }
 
+/** The Fire TV app's own player (VideoLayer.java): its WebView shows a rotated video black. */
+function appPlayer(item, box, fail) {
+  const app = window.TvPlayer
+  const { left, top, width, height } = box.getBoundingClientRect()
+  const rotate = Number(document.getElementById('stage').className.match(/\br(90|270)\b/)?.[1] ?? 0)
+  app.play(
+    item.video,
+    left / innerWidth, top / innerHeight, width / innerWidth, height / innerHeight,
+    rotate, item.crop || 'fill', Boolean(item.sound)
+  )
+  return {
+    time: () => {
+      if (app.failed()) fail(new Error('The app could not play the video'))
+      return app.time()
+    },
+    duration: () => app.duration(),
+    play: () => app.resume(),
+    pause: () => app.pause(),
+    destroy: () => app.stop(),
+  }
+}
+
 async function youtubePlayer(id, box, sound, fail) {
   const YT = await loadYoutubeApi()
   const target = document.createElement('div')
@@ -107,7 +129,9 @@ export function playVideo(item, box) {
     const id = youtubeId(item.video)
     const created = id
       ? await youtubePlayer(id, box, item.sound, settle.reject)
-      : filePlayer(item.video, box, item.sound, settle.reject)
+      : window.TvPlayer
+        ? appPlayer(item, box, settle.reject)
+        : filePlayer(item.video, box, item.sound, settle.reject)
     if (stopped) return created.destroy()
     player = created
 

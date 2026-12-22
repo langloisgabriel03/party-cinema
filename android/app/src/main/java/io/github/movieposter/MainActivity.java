@@ -1,6 +1,7 @@
 package io.github.movieposter;
 
 import android.app.Activity;
+import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
@@ -10,11 +11,13 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 
 /** Shows the poster page full screen and keeps the TV awake. */
 public class MainActivity extends Activity {
     private static final String URL = "https://tooning.co/tv/";
     private WebView web;
+    private VideoLayer video;
     private final Runnable retry = () -> web.loadUrl(URL);
 
     @Override
@@ -31,6 +34,11 @@ public class MainActivity extends Activity {
         web.setBackgroundColor(0xff000000);
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                video.release(); // the page reloads itself after a deploy
+            }
+
+            @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 // No network yet (common right after boot): try again shortly.
                 if (request.isForMainFrame()) {
@@ -45,7 +53,11 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        setContentView(web);
+        FrameLayout root = new FrameLayout(this);
+        root.addView(web);
+        setContentView(root);
+        video = new VideoLayer(root);
+        web.addJavascriptInterface(video, "TvPlayer");
         web.loadUrl(URL);
     }
 
@@ -61,6 +73,7 @@ public class MainActivity extends Activity {
     // Home button: tells the page it is hidden, so a trailer doesn't keep playing.
     @Override
     protected void onPause() {
+        video.setPaused(true);
         web.onPause();
         super.onPause();
     }
@@ -69,11 +82,13 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        video.setPaused(false);
     }
 
     @Override
     protected void onDestroy() {
         web.removeCallbacks(retry);
+        video.release();
         web.destroy();
         super.onDestroy();
     }
