@@ -27,7 +27,6 @@ function filePlayer({ video: url, sound, from }, box, fail) {
   video.playsInline = true
   video.muted = !sound
   video.onerror = () => fail(new Error('Could not load the video file'))
-  video.onplaying = () => video.classList.add('on')
   video.src = url
   if (from) video.currentTime = Number(from)
   box.append(video)
@@ -38,6 +37,7 @@ function filePlayer({ video: url, sound, from }, box, fail) {
     play().catch(fail)
   })
   return {
+    visible: () => video.currentTime > 0,
     time: () => video.currentTime,
     duration: () => video.duration,
     play: () => play().catch(() => {}),
@@ -75,6 +75,7 @@ function appPlayer(item, box, fail) {
       if (app.failed()) fail(new Error('The app could not play the video'))
       return app.time()
     },
+    visible: () => (app.visible ? app.visible() : app.time() > 0),
     duration: () => app.duration(),
     play: () => app.resume(),
     pause: () => app.pause(),
@@ -112,6 +113,7 @@ async function youtubePlayer(id, box, sound, fail) {
   })
   // Methods only exist once the player is ready.
   return {
+    visible: () => player.getCurrentTime?.() > 0,
     time: () => player.getCurrentTime?.() ?? 0,
     duration: () => player.getDuration?.() ?? 0,
     play: () => player.playVideo?.(),
@@ -155,6 +157,8 @@ export function playVideo(item, box) {
     poll = setInterval(() => {
       const time = player.time()
       const duration = player.duration()
+      // Only now does the frame appear: until then the poster behind it shows.
+      if (player.visible()) box.closest('.slide').classList.add('playing')
       if (time !== last || document.hidden) {
         last = time
         moved = Date.now()

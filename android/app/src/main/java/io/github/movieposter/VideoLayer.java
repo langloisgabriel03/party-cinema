@@ -39,7 +39,7 @@ class VideoLayer {
     private static final int FADE_MS = 700;
     private static final int HOLD_MS = 1000; // then its own poster shows through, from the page
     // Black at the very start or end of a trailer is hidden, but not a black scene further in.
-    private static final int DARK_START_MS = 6000;
+    private static final int DARK_START_MS = 4000;
     private static final int DARK_END_MS = 5000;
 
     private final VideoCache cache;
@@ -56,6 +56,7 @@ class VideoLayer {
     private double time;
     private double duration;
     private boolean failed;
+    private boolean visible;
     private double startAt;
 
     VideoLayer(FrameLayout root) {
@@ -121,6 +122,12 @@ class VideoLayer {
         return duration;
     }
 
+    /** Whether the video can be seen yet: until then the page shows its poster there. */
+    @JavascriptInterface
+    public synchronized boolean visible() {
+        return visible;
+    }
+
     @JavascriptInterface
     public synchronized boolean failed() {
         return failed;
@@ -130,11 +137,16 @@ class VideoLayer {
         time = 0;
         duration = 0;
         failed = false;
+        visible = false;
         return ++session;
     }
 
     private synchronized boolean current(int mine) {
         return mine == session;
+    }
+
+    private synchronized void show(int mine) {
+        if (mine == session) visible = true;
     }
 
     private synchronized void fail(int mine) {
@@ -172,7 +184,7 @@ class VideoLayer {
         });
         frame.setClipToOutline(true);
         frame.setBackgroundColor(0xff000000);
-        frame.setAlpha(0);
+        frame.setAlpha(0.01f); // at 0 Android skips drawing it, and there is no picture to check
         box = frame;
         FrameLayout held = still;
         if (held != null) {
@@ -237,12 +249,16 @@ class VideoLayer {
             tick(mine, media, from + DARK_START_MS);
         });
         // Fades in over whatever was there, once there is something to see and not before.
-        appear = () -> frame.animate().alpha(1).setDuration(FADE_MS).withEndAction(() -> drop(held));
+        appear = () -> {
+            show(mine);
+            frame.animate().alpha(1).setDuration(FADE_MS).withEndAction(() -> drop(held));
+        };
         media.setOnInfoListener((mp, what, extra) -> {
             if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START && player == media) appearWhenLit(media, from);
             return false;
         });
         File saved = cache.find(url);
+        cache.setStreaming(saved == null);
         media.setOnErrorListener((mp, what, extra) -> {
             if (saved != null) cache.forget(url); // streamed next time
             fail(mine);
@@ -285,16 +301,19 @@ class VideoLayer {
         if (picture == null) return null;
         try {
             double scale = Math.min(1, (double) size / Math.max(picture.getWidth(), picture.getHeight()));
-            return picture.getBitmap(Math.max(1, (int) (picture.getWidth() * scale)),
+            Bitmap image = picture.getBitmap(Math.max(1, (int) (picture.getWidth() * scale)),
                     Math.max(1, (int) (picture.getHeight() * scale)));
+            // Left see-through when the device couldn't copy the picture.
+            boolean copied = image != null && Color.alpha(image.getPixel(image.getWidth() / 2, image.getHeight() / 2)) > 0;
+            return copied ? image : null;
         } catch (RuntimeException | OutOfMemoryError error) {
             return null;
         }
     }
 
-    /** Whether hardly any of it is lit. A small logo on black counts as lit. */
+    /** Whether hardly any of it is lit. A small logo on black counts as lit, and so does no answer. */
     private static boolean dark(Bitmap image) {
-        if (image == null) return true;
+        if (image == null) return false;
         int width = image.getWidth();
         int height = image.getHeight();
         int[] pixels = new int[width * height];
@@ -323,7 +342,7 @@ class VideoLayer {
     /** Stops the video but leaves its last picture, fading out along with the slide. */
     private void leave() {
         if (box == null) return; // play() right after stop(): the still must stay
-        Bitmap last = box.getAlpha() > 0 ? snapshot(1280) : null;
+        Bitmap last = appear == null ? snapshot(1280) : null;
         if (last == null || dark(snapshot(32))) { // the page has its poster underneath
             release();
             return;
@@ -359,6 +378,7 @@ class VideoLayer {
         player = null;
         prepared = false;
         appear = null;
+        cache.setStreaming(false);
         if (old != null) old.release();
         if (box != null) root.removeView(box);
         box = null;

@@ -7,8 +7,8 @@ android {
         applicationId 'io.github.movieposter'
         minSdk 22
         targetSdk 30
-        versionCode 6
-        versionName '1.5'
+        versionCode 7
+        versionName '1.6'
     }
     signingConfigs {
         // One key for every build, so an update installs over the old app and keeps its

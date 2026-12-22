@@ -255,7 +255,6 @@ async function videoSlide({ poster: item }) {
   if (facts.childNodes.length) words.append(facts)
 
   const box = el('div', `screen ${item.crop || 'fill'}`)
-  if (hero) box.append(image(hero, 'still'))
   cinema.append(words, box)
   if (item.details) cinema.append(el('p', 'details', item.details))
   slide.append(cinema)

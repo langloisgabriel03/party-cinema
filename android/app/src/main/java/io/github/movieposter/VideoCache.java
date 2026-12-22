@@ -23,6 +23,7 @@ class VideoCache {
     private final File folder;
     private volatile Set<String> wanted = Collections.emptySet();
     private boolean running;
+    private volatile boolean streaming;
 
     VideoCache(File cacheDir) {
         folder = new File(cacheDir, "videos");
@@ -32,6 +33,11 @@ class VideoCache {
     File find(String url) {
         File file = file(url);
         return file.exists() ? file : null;
+    }
+
+    /** While a video is playing straight from the internet, downloads leave it most of the Wi-Fi. */
+    void setStreaming(boolean now) {
+        streaming = now;
     }
 
     void forget(String url) {
@@ -83,10 +89,13 @@ class VideoCache {
                 for (int n; (n = in.read(buffer)) > 0; ) {
                     if (!wanted.contains(url)) return;
                     out.write(buffer, 0, n);
+                    if (streaming) Thread.sleep(n / 300); // about 300 KB a second
                 }
                 out.getFD().sync(); // the power is cut without warning
             }
             if (part.length() == size) part.renameTo(file(url));
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
         } catch (NumberFormatException error) {
             // No size given, so a cut-off download could not be told from a whole one: stream it.
         } finally {

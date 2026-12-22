@@ -35,8 +35,10 @@ if [ "$1" = transitions ]; then update; else
   adb install old.apk
 fi
 adb root; sleep 3
+adb shell screenrecord --size 1280x720 --bit-rate 12000000 --time-limit 40 /sdcard/first.mp4 &
 adb shell am start -W -n $APP/.MainActivity
-sleep 20
+wait
+adb pull /sdcard/first.mp4 shots/first.mp4 # nothing saved yet: straight from the internet
 adb forward tcp:9222 localabstract:webview_devtools_remote_$(adb shell pidof $APP | tr -d '\r')
 node .github/short-slides.mjs
 [ "$1" = transitions ] && for i in $(seq 1 24); do # the videos are saved on the device in the background
