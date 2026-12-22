@@ -10,7 +10,7 @@ import tomatoFresh from '@/assets/icons/tomato-fresh.svg'
 import tomatoRotten from '@/assets/icons/tomato-rotten.svg'
 import { avatarSrc } from '@/data/avatars'
 import { formatNightDate, todayISO } from '@/data/dates'
-import { buildPlaylist, countdownLabel, largePoster, monthsAhead, TV_MONTHS_AHEAD, upcomingFilms, youtubeId } from '@/data/tv'
+import { buildPlaylist, countdownLabel, largePoster, monthsAhead, slideSeconds, TV_MONTHS_AHEAD, upcomingFilms, youtubeId } from '@/data/tv'
 import { supabase, supabaseConfigured } from '@/lib/supabaseClient'
 import { fetchPreviewConfig, fetchTvConfig } from '@/lib/tvScreen'
 import { playVideo } from '@/tv/video'
@@ -256,7 +256,6 @@ async function show(failed) {
 
   const slide = playlist[index % playlist.length]
   const key = JSON.stringify([slide, today])
-  const seconds = slide.type === 'night' ? settings.nightSeconds : settings.seconds
 
   if (slide.type === 'video') {
     let played = false
@@ -299,7 +298,7 @@ async function show(failed) {
   timer = setTimeout(() => {
     index += 1
     show(0)
-  }, Math.max(3, Number(seconds) || 10) * 1000)
+  }, slideSeconds(slide, settings) * 1000)
 }
 
 const assetsOf = (doc) =>

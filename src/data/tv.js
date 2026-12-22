@@ -132,3 +132,9 @@ export function movieSlideFields(movie, synopsis) {
     audience_score: movie.audience_score ?? null,
   }
 }
+
+/** How long a slide stays up: its own seconds if set, otherwise the default for its kind. */
+export function slideSeconds(slide, settings) {
+  const fallback = slide.type === 'night' ? settings.nightSeconds : settings.seconds
+  return Math.max(3, Number(slide.poster?.seconds) || Number(fallback) || DEFAULT_SETTINGS.seconds)
+}

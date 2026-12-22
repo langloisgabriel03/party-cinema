@@ -6,6 +6,7 @@ import {
   isPlayableVideo,
   largePoster,
   monthsAhead,
+  slideSeconds,
   movieSlideFields,
   normalizeConfig,
   upcomingFilms,
@@ -112,5 +113,14 @@ describe('video slides', () => {
     expect(movieSlideFields({ title: 'A', year: 2026, runtime_minutes: 124, genres: ['Mystery', 'Drama'], poster: 'p', tomatometer: 0, audience_score: null }, 'S')).toEqual({
       title: 'A', url: 'p', info: '2026 · 2h 04 · Mystery', details: 'S', tomatometer: 0, audience_score: null,
     })
+  })
+
+  it('uses a poster’s own seconds, or the default when unset', () => {
+    const settings = { seconds: 10, nightSeconds: 15 }
+    expect(slideSeconds({ type: 'poster', poster: { seconds: 25 } }, settings)).toBe(25)
+    expect(slideSeconds({ type: 'poster', poster: { seconds: null } }, settings)).toBe(10)
+    expect(slideSeconds({ type: 'poster', poster: {} }, settings)).toBe(10)
+    expect(slideSeconds({ type: 'poster', poster: { seconds: 1 } }, settings)).toBe(3)
+    expect(slideSeconds({ type: 'night' }, settings)).toBe(15)
   })
 })

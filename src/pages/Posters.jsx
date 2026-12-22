@@ -230,7 +230,7 @@ export default function Posters() {
                     >
                       ✕
                     </button>
-                    {poster.kind === 'video' && (
+                    {poster.kind === 'video' ? (
                       <VideoSlideFields
                         slide={poster}
                         watchlistEntries={watchlistEntries}
@@ -244,6 +244,20 @@ export default function Posters() {
                           })
                         }
                       />
+                    ) : (
+                      <label className="flex w-full items-center gap-2 text-sm text-neutral-400">
+                        Show for
+                        <input
+                          type="number"
+                          min={3}
+                          max={600}
+                          placeholder={config.settings.seconds}
+                          value={poster.seconds ?? ''}
+                          onChange={(e) => updatePoster(i, { seconds: Number(e.target.value) || null })}
+                          className="w-16 rounded border border-neutral-700 bg-ink-raised px-2 py-1 text-white outline-none placeholder:text-neutral-500 focus:border-neutral-400"
+                        />
+                        seconds{!poster.seconds && ' (default)'}
+                      </label>
                     )}
                   </li>
                 ))}
@@ -251,7 +265,7 @@ export default function Posters() {
             </section>
 
             <section className="flex flex-wrap gap-4 rounded-lg bg-ink-soft p-4">
-              {[['seconds', 'Seconds per poster'], ['nightSeconds', 'Seconds per movie night']].map(([key, label]) => (
+              {[['seconds', 'Default seconds per poster'], ['nightSeconds', 'Seconds per movie night']].map(([key, label]) => (
                 <label key={key} className="flex flex-col gap-1 text-sm text-neutral-400">
                   {label}
                   <input
