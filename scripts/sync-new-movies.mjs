@@ -178,14 +178,34 @@ async function discoverSlugs() {
   return [...slugs]
 }
 
-async function alreadyInCatalog(supabase, rtSlug) {
-  const { data, error } = await supabase
-    .from('movies')
-    .select('id')
-    .ilike('rt_url', `%/m/${rtSlug}`)
-    .limit(1)
-  if (error) throw error
-  return data.length > 0
+const rtUrl = (rtSlug) => `https://www.rottentomatoes.com/m/${rtSlug}`
+const catalogSlug = (rtSlug) => `rt-${rtSlug.replaceAll('_', '-')}`
+
+/** Runs a Supabase query, trying again after a pause: the free tier has slow moments. */
+async function query(build) {
+  for (const wait of [3000, 10_000, null]) {
+    const result = await build()
+    if (!result.error || result.error.code === '23505') return result
+    if (wait === null) throw result.error
+    console.warn(`Database: ${result.error.message} -- trying again in ${wait / 1000}s`)
+    await sleep(wait)
+  }
+}
+
+/**
+ * The candidates the catalog lacks. Exact matches, all in one go: `rt_url` has no index, so
+ * searching for each movie separately scanned the whole table every time and timed out.
+ */
+async function notInCatalog(supabase, rtSlugs) {
+  const { data: byUrl } = await query(() =>
+    supabase.from('movies').select('rt_url').in('rt_url', rtSlugs.map(rtUrl))
+  )
+  const { data: bySlug } = await query(() =>
+    supabase.from('movies').select('slug').in('slug', rtSlugs.map(catalogSlug))
+  )
+  const urls = new Set(byUrl.map((m) => m.rt_url))
+  const slugs = new Set(bySlug.map((m) => m.slug))
+  return rtSlugs.filter((rtSlug) => !urls.has(rtUrl(rtSlug)) && !slugs.has(catalogSlug(rtSlug)))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -196,15 +216,14 @@ async function main() {
   const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
 
   // 1. Keep-alive. A paused project fails here, loudly.
-  const { count, error: pingError } = await supabase
-    .from('movies')
-    .select('id', { count: 'exact', head: true })
-  if (pingError) throw new Error(`Supabase ping failed (paused project?): ${pingError.message}`)
+  const { count } = await query(() => supabase.from('movies').select('id', { count: 'exact', head: true }))
+    .catch((error) => {
+      throw new Error(`Supabase ping failed (paused project?): ${error.message}`)
+    })
   console.log(`Supabase reachable. Catalog has ${count} movies.`)
 
   // 2. Newest RT movies.
-  const { data: tombstones, error: tombError } = await supabase.from('deleted_movies').select('slug')
-  if (tombError) throw tombError
+  const { data: tombstones } = await query(() => supabase.from('deleted_movies').select('slug'))
   const deleted = new Set(tombstones.map((t) => t.slug))
 
   const candidates = await discoverSlugs()
@@ -215,14 +234,14 @@ async function main() {
   }
 
   let added = 0
-  for (const rtSlug of candidates) {
+  const missing = (await notInCatalog(supabase, candidates)).filter((s) => !deleted.has(catalogSlug(s)))
+  console.log(`${missing.length} of ${candidates.length} not in the catalog yet.`)
+
+  for (const rtSlug of missing) {
     if (added >= MAX_NEW) break
-    const slug = `rt-${rtSlug.replaceAll('_', '-')}`
-    if (deleted.has(slug)) continue
-    if (await alreadyInCatalog(supabase, rtSlug)) continue
 
     await sleep(DELAY_MS)
-    const url = `https://www.rottentomatoes.com/m/${rtSlug}`
+    const url = rtUrl(rtSlug)
     let movie
     try {
       movie = scrapeMovie(await getHtml(url), url)
@@ -236,19 +255,15 @@ async function main() {
     }
 
     // Same title + year already there under a Letterboxd-sourced slug and no/other rt_url.
-    const { data: dupes, error: dupeError } = await supabase
-      .from('movies')
-      .select('id')
-      .eq('title', movie.title)
-      .eq('year', movie.year)
-      .limit(1)
-    if (dupeError) throw dupeError
+    const { data: dupes } = await query(() =>
+      supabase.from('movies').select('id').eq('title', movie.title).eq('year', movie.year).limit(1)
+    )
     if (dupes.length > 0) continue
 
     const { contentType, ...fields } = movie
     const row = {
       ...fields,
-      slug,
+      slug: catalogSlug(rtSlug),
       decade: Math.floor(movie.year / 10) * 10,
       data_sources: ['rt-daily'],
       rt_last_refreshed: new Date().toISOString(),
@@ -258,9 +273,8 @@ async function main() {
       added++
       continue
     }
-    const { error } = await supabase.from('movies').insert(row)
-    if (error?.code === '23505') continue // slug raced/exists -- fine
-    if (error) throw error
+    const { error } = await query(() => supabase.from('movies').insert(row))
+    if (error) continue // slug raced/exists -- fine
     console.log(`Added: ${movie.title} (${movie.year}) tomato=${movie.tomatometer}`)
     added++
   }
