@@ -126,7 +126,8 @@ export function stillUrls(poster) {
   const urls = []
   if (poster.still?.of === stillKey(poster)) urls.push(poster.still.src)
   const file = poster.video?.match(/\/([0-9a-f]{32})\.mp4$/)?.[1]
-  if (file && !Number(poster.from)) urls.push(`/tv/stills/${file}.jpg`)
+  // The TV keeps every image it has seen: raise v when one of these files changes.
+  if (file && !Number(poster.from)) urls.push(`/tv/stills/${file}.jpg?v=2`)
   return urls
 }
 

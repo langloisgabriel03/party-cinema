@@ -1,5 +1,6 @@
 const STEP = 0.25
 const LOOK_FOR = 4 // seconds
+const LIT_ENOUGH = 0.2 // a dark first scene still counts; a fade from black doesn't yet
 const TIMEOUT_MS = 20_000
 
 const once = (target, name) =>
@@ -31,7 +32,7 @@ async function take(video, from) {
   video.pause()
   if (!video.videoWidth) await once(video, 'loadeddata')
   let best = null
-  for (let time = from; time <= from + LOOK_FOR && !(best?.share > 0.25); time += STEP) {
+  for (let time = from; time <= from + LOOK_FOR && !(best?.share > LIT_ENOUGH); time += STEP) {
     const seeked = once(video, 'seeked')
     video.currentTime = Math.max(time, 0.01)
     await seeked
