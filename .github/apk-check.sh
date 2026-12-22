@@ -39,7 +39,10 @@ boots() {
     adb reboot
     sleep 10
     adb wait-for-device
-    sleep 75
+    for s in 1 2 3 4 5 6 7; do # early ones fail until the screen is up
+      sleep 10
+      timeout 20 adb exec-out screencap -p > "shots/$1-$2-$n-$s.png"
+    done
     echo "== $1, permission $2, restart $n"
     adb logcat -d -v uptime | grep -E "ActivityTaskManager: (START|Displayed)|ActivityManager: (Start proc.*$APP|Finished processing BOOT)|BootReceiver|FATAL|AndroidRuntime.*movieposter|movieposter.*(crash|ANR)" | cut -c1-210 | head -24
     echo "in front now:$(top)"

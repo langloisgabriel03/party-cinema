@@ -33,10 +33,10 @@ jobs:
           target: google_apis
           arch: x86_64
           script: bash .github/apk-check.sh ${{ matrix.part }}
-      - if: matrix.part == 'screenshots' && !cancelled()
+      - if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          zip -qr screenshots.zip shots
+          zip -qr ${{ matrix.part }}.zip shots
           gh release view app-check >/dev/null 2>&1 || gh release create app-check --prerelease --title "TV app check" --notes "Screenshots from the last emulator check"
-          gh release upload app-check screenshots.zip --clobber
+          gh release upload app-check ${{ matrix.part }}.zip --clobber
