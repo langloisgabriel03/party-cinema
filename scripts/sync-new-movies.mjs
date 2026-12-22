@@ -15,7 +15,8 @@
 // two in step if RT's markup changes.
 //
 // Env: SUPABASE_URL, SUPABASE_ANON_KEY. Optional: DRY_RUN=1 (scrape + log, insert nothing),
-// MAX_NEW (default 20), REQUEST_DELAY_MS (default 1500).
+// MAX_NEW (default 20), REQUEST_DELAY_MS (default 1500), CHECK="slug another_slug" (print what is
+// read from those RT pages and stop -- for when RT changes its markup; touches no database).
 
 import { createClient } from '@supabase/supabase-js'
 
@@ -210,7 +211,23 @@ async function notInCatalog(supabase, rtSlugs) {
 
 // ---------------------------------------------------------------------------------------------
 
+async function check(rtSlugs) {
+  for (const rtSlug of rtSlugs) {
+    const html = await getHtml(rtUrl(rtSlug))
+    const { title, year, tomatometer, audience_score, critic_review_count, audience_rating_count } = scrapeMovie(html, rtUrl(rtSlug))
+    console.log('CHECK', JSON.stringify({ rtSlug, title, year, tomatometer, audience_score, critic_review_count, audience_rating_count }))
+    if (tomatometer === null || audience_score === null) {
+      const { criticsScore, audienceScore } = findJsonScript(html, 'media-scorecard-json') ?? {}
+      console.log('  raw', JSON.stringify({ criticsScore, audienceScore }).slice(0, 1500))
+    }
+    await sleep(DELAY_MS)
+  }
+}
+
 async function main() {
+  const checking = (process.env.CHECK ?? '').split(/[\s,]+/).filter((s) => /^[a-z0-9_-]+$/i.test(s))
+  if (checking.length) return check(checking)
+
   const { SUPABASE_URL, SUPABASE_ANON_KEY } = process.env
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) throw new Error('SUPABASE_URL / SUPABASE_ANON_KEY are not set.')
   const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY)

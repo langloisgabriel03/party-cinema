@@ -12,6 +12,10 @@ on:
         description: 'Scrape and log only, insert nothing'
         type: boolean
         default: false
+      check:
+        description: 'Only print what is read from these RT movies (slugs, e.g. heat_1995)'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -31,3 +35,4 @@ jobs:
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          CHECK: ${{ inputs.check }}
