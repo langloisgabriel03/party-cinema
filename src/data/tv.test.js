@@ -156,7 +156,7 @@ describe('pictures for the TV', () => {
 
   it("uses a video's saved first picture only for that link and start", () => {
     const still = { of: stillKey({ video }), src: 'data:image/jpeg;base64,x' }
-    expect(stillUrls({ video, still })).toEqual([still.src, '/tv/stills/0123456789abcdef0123456789abcdef.jpg?v=2'])
+    expect(stillUrls({ video, still })).toEqual([still.src, '/tv/stills/0123456789abcdef0123456789abcdef.jpg?v=3'])
     expect(stillUrls({ video, from: 5, still })).toEqual([])
     expect(stillUrls({ video: 'https://example.com/b.mp4', still })).toEqual([])
     expect(stillUrls({ url: 'https://example.com/a.png' })).toEqual([])

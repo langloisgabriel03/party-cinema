@@ -38,9 +38,7 @@ class VideoLayer {
     private final FrameLayout root;
     private static final int FADE_MS = 700;
     private static final int HOLD_MS = 1000; // then its own poster shows through, from the page
-    // Black at the very start or end of a trailer is hidden, but not a black scene further in.
-    private static final int DARK_START_MS = 4000;
-    private static final int DARK_END_MS = 5000;
+    private static final int SURELY_VISIBLE_MS = 1500; // in case a device never announces its first picture
 
     private final VideoCache cache;
     private FrameLayout box; // clips the picture to the page's frame
@@ -246,7 +244,7 @@ class VideoLayer {
                 else media.seekTo(from);
             }
             if (!paused) media.start();
-            tick(mine, media, from + DARK_START_MS);
+            tick(mine, media, from + SURELY_VISIBLE_MS);
         });
         // Fades in over whatever was there, once there is something to see and not before.
         appear = () -> {
@@ -254,7 +252,7 @@ class VideoLayer {
             frame.animate().alpha(1).setDuration(FADE_MS).withEndAction(() -> drop(held));
         };
         media.setOnInfoListener((mp, what, extra) -> {
-            if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START && player == media) appearWhenLit(media, from);
+            if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START && player == media) appear();
             return false;
         });
         File saved = cache.find(url);
@@ -283,17 +281,9 @@ class VideoLayer {
         if (player != media) return;
         int now = media.getCurrentPosition();
         int length = media.getDuration();
-        // Faded to black at the end: over, as far as anyone watching can tell.
-        if (appear == null && length > 0 && now > length - DARK_END_MS && dark(snapshot(32))) now = length;
         report(mine, now / 1000.0, length / 1000.0);
-        if (now > surelyVisible) appear(); // in case a device never announces its first picture
+        if (now > surelyVisible) appear();
         root.postDelayed(() -> tick(mine, media, surelyVisible), 200);
-    }
-
-    private void appearWhenLit(MediaPlayer media, int from) {
-        if (player != media || appear == null) return;
-        if (media.getCurrentPosition() > from + DARK_START_MS || !dark(snapshot(32))) appear();
-        else root.postDelayed(() -> appearWhenLit(media, from), 80);
     }
 
     /** What the video shows right now, at most `size` pixels across, or null if there is nothing. */
@@ -309,21 +299,6 @@ class VideoLayer {
         } catch (RuntimeException | OutOfMemoryError error) {
             return null;
         }
-    }
-
-    /** Whether hardly any of it is lit. A small logo on black counts as lit, and so does no answer. */
-    private static boolean dark(Bitmap image) {
-        if (image == null) return false;
-        int width = image.getWidth();
-        int height = image.getHeight();
-        int[] pixels = new int[width * height];
-        image.getPixels(pixels, 0, width, 0, 0, width, height);
-        int lit = 0;
-        for (int pixel : pixels) {
-            int light = (Color.red(pixel) * 3 + Color.green(pixel) * 6 + Color.blue(pixel)) / 10;
-            if (light > 35) lit++;
-        }
-        return lit < pixels.length * 0.015;
     }
 
     private void appear() {
@@ -343,7 +318,7 @@ class VideoLayer {
     private void leave() {
         if (box == null) return; // play() right after stop(): the still must stay
         Bitmap last = appear == null ? snapshot(1280) : null;
-        if (last == null || dark(snapshot(32))) { // the page has its poster underneath
+        if (last == null) { // the page has the next first picture underneath
             release();
             return;
         }

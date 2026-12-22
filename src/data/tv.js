@@ -119,7 +119,7 @@ export function tvSize(url) {
 }
 
 /** What a video's saved first picture belongs to: another link or start needs another picture. */
-export const stillKey = (poster) => `${poster.video}@${Number(poster.from) || 0}`
+export const stillKey = (poster) => `${poster.video}@${Number(poster.from) || 0} first`
 
 /** Where a video's first picture may be: taken when it was published, or kept with this site. */
 export function stillUrls(poster) {
@@ -127,7 +127,7 @@ export function stillUrls(poster) {
   if (poster.still?.of === stillKey(poster)) urls.push(poster.still.src)
   const file = poster.video?.match(/\/([0-9a-f]{32})\.mp4$/)?.[1]
   // The TV keeps every image it has seen: raise v when one of these files changes.
-  if (file && !Number(poster.from)) urls.push(`/tv/stills/${file}.jpg?v=2`)
+  if (file && !Number(poster.from)) urls.push(`/tv/stills/${file}.jpg?v=3`)
   return urls
 }
 
