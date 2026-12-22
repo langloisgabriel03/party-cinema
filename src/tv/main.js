@@ -167,11 +167,16 @@ async function posterSlide({ poster }) {
   return slide
 }
 
-/** Biggest type that fits the title on one line, or on two once one line would be too small. */
-function titleSize(title) {
-  const width = stage.classList.contains('portrait') ? 49.6 : 37
-  const oneLine = width / (0.42 * title.length)
-  return oneLine >= 6.2 ? Math.min(oneLine, 15) : Math.max(4, Math.min(6.2, oneLine * 1.7))
+/** The font size (in em) at which the title exactly fills one line, whatever its letters. */
+async function titleSize(title) {
+  const text = title.toUpperCase()
+  // Measured too early, the fallback font's widths would be used instead.
+  await document.fonts.load("100px 'Bebas Neue'", text).catch(() => {})
+  const context = document.createElement('canvas').getContext('2d')
+  context.font = "100px 'Bebas Neue', Impact, sans-serif"
+  const width = stage.classList.contains('portrait') ? 49.4 : 36.8
+  // Capped, or a title like "Up" would cover the whole poster.
+  return Math.min(20, width / (context.measureText(text).width / 100))
 }
 
 function score(icon, value) {
@@ -198,7 +203,7 @@ async function videoSlide({ poster: item }) {
   words.append(el('span', 'label', item.label || 'Now playing'))
   if (item.title) {
     const title = el('h1', 'name', item.title)
-    title.style.fontSize = `${titleSize(item.title)}em`
+    title.style.fontSize = `${await titleSize(item.title)}em`
     words.append(title)
   }
   const facts = el('div', 'facts')

@@ -69,7 +69,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color:
   font-size: 1.4em; font-weight: 700; letter-spacing: .26em; text-transform: uppercase; }
 .name { margin: .12em 0 0 -.03em; padding-top: .04em; font-family: 'Bebas Neue', Impact, sans-serif; font-weight: 400;
   line-height: .92; text-transform: uppercase;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  white-space: nowrap; }
 .facts { display: flex; flex-wrap: wrap; align-items: center; margin-top: .9em; row-gap: .8em; }
 .facts > * { margin-right: 1.6em; }
 .facts > span:not(.score) { font-size: 1.75em; font-weight: 600; color: #ffc98a; margin-right: 0; }
@@ -95,7 +95,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color:
   rgba(6,5,12,.86) 47%, #06050c 60%); }
 .portrait .cinema { display: flex; flex-direction: column; justify-content: flex-end; padding: 0 3.3em 3.8em; }
 .portrait .cinema .words { align-self: auto; }
-.portrait .name { -webkit-line-clamp: 2; }
 .portrait .screen { flex: none; margin-top: 1.9em; --height: 34.5em; }
 .portrait .screen.whole { --height: 27.9em; }
 .portrait .details { flex: none; }
