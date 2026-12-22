@@ -10,5 +10,15 @@ android {
         versionCode 4
         versionName '1.3'
     }
+    signingConfigs {
+        // One key for every build, so an update installs over the old app and keeps its
+        // permissions. It is public on purpose: it proves nothing about who built the app.
+        debug {
+            storeFile file('kiosk.keystore')
+            storePassword 'android'
+            keyAlias 'kiosk'
+            keyPassword 'android'
+        }
+    }
     lint { checkReleaseBuilds false }
 }

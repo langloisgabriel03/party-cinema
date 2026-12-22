@@ -199,8 +199,10 @@ reinstall.
    `adb shell appops set io.github.movieposter SYSTEM_ALERT_WINDOW allow`.
 
 After changing `android/`, the *Build Fire TV app* workflow uploads `kiosk.apk` to the `app`
-release; copy that file to `public/kiosk.apk` to publish it. Uninstall the old app before
-installing a new build (each is signed with a new debug key).
+release; copy that file to `public/kiosk.apk` to publish it. From version 1.3 every
+build has the same signing key (`android/app/kiosk.keystore`), so it installs over the old app and
+keeps the permission from step 4. Raise `versionCode` each time. Versions before 1.3 must be
+uninstalled first.
 
 ## Next up
 

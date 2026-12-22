@@ -1,6 +1,7 @@
 name: Check the TV app on an emulator
 
-# Run by hand. Opens the app on tooning.co/tv for two minutes at TV size and keeps screenshots.
+# Run by hand, after Build Fire TV app. Updates the released app to this build, keeps screenshots of
+# it on tooning.co/tv at TV size, and checks that it opens itself after a restart.
 on:
   workflow_dispatch:
 permissions:
@@ -16,6 +17,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
       - run: gradle -p android assembleDebug --no-daemon
+      - run: gh release download app --pattern kiosk.apk
+        env: { GH_TOKEN: '${{ github.token }}' }
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
