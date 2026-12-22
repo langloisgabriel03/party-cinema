@@ -3,7 +3,8 @@
 // rotation, about (catalog size / MAX_REFRESH) days per full pass.
 //
 // Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (anon has no UPDATE).
-// Optional: DRY_RUN=1 (log, write nothing), MAX_REFRESH (default 2000), REQUEST_DELAY_MS.
+// Optional: DRY_RUN=1 (log, write nothing), MAX_REFRESH (default 2000), REQUEST_DELAY_MS,
+// CONCURRENCY (default 1; raise it to get through the whole catalog by hand).
 
 import { createClient } from '@supabase/supabase-js'
 import { getHtml, query, scrapeMovie } from './sync-new-movies.mjs'
@@ -11,6 +12,7 @@ import { getHtml, query, scrapeMovie } from './sync-new-movies.mjs'
 const MAX_REFRESH = Number(process.env.MAX_REFRESH ?? 2000)
 const DELAY_MS = Number(process.env.REQUEST_DELAY_MS ?? 700)
 const DRY_RUN = Boolean(process.env.DRY_RUN) && process.env.DRY_RUN !== '0'
+const CONCURRENCY = Number(process.env.CONCURRENCY ?? 1)
 const FIELDS = ['tomatometer', 'audience_score', 'critic_review_count', 'audience_rating_count']
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -40,7 +42,9 @@ async function main() {
   let changed = 0
   let failed = 0
   let failedInARow = 0
-  for (const movie of movies) {
+  let done = 0
+  let next = 0
+  const refresh = async (movie) => {
     await sleep(DELAY_MS)
     const update = {}
     try {
@@ -59,7 +63,7 @@ async function main() {
     if (Object.keys(update).length) changed++
     if (DRY_RUN) {
       if (Object.keys(update).length) console.log(`[dry run] ${movie.rt_url}`, JSON.stringify(update))
-      continue
+      return
     }
     // Stamped even when the page failed, so a dead link doesn't stay first in line forever.
     const now = new Date().toISOString()
@@ -67,6 +71,14 @@ async function main() {
       supabase.from('movies').update({ ...update, rt_last_refreshed: now, synced_at: now }).eq('id', movie.id)
     )
   }
+  await Promise.all(
+    Array.from({ length: CONCURRENCY }, async () => {
+      while (next < movies.length) {
+        await refresh(movies[next++])
+        if (++done % 500 === 0) console.log(`${done}/${movies.length}, ${changed} changed, ${failed} failed`)
+      }
+    })
+  )
   console.log(`Checked ${movies.length}, ${DRY_RUN ? 'would change' : 'changed'} ${changed}, ${failed} failed.`)
 }
 

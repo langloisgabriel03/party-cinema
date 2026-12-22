@@ -22,5 +22,6 @@ Thumbs.db
 !.vscode/extensions.json
 
 # Score-refresh pipeline: local database (too big for GitHub) and Python caches
-pipeline/data/
+pipeline/data/*
+!pipeline/data/filter_schema.json
 __pycache__/
