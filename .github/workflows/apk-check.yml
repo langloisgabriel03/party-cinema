@@ -4,6 +4,10 @@ name: Check the TV app on an emulator
 # it on tooning.co/tv at TV size, and checks that it opens itself after a restart.
 on:
   workflow_dispatch:
+    inputs:
+      parts:
+        description: What to check (see .github/apk-check.sh), and on which Android
+        default: '[{"part":"screenshots","api":34},{"part":"transitions","api":34},{"part":"restart","api":30},{"part":"posters-31","api":31},{"part":"posters-33","api":33}]'
 permissions:
   contents: write
 jobs:
@@ -12,12 +16,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: # Fire OS 8 is Android 11 (30); the newer image has a newer WebView
-          - { part: screenshots, api: 34 }
-          - { part: transitions, api: 34 }
-          - { part: restart, api: 30 }
-          - { part: posters-31, api: 31 }
-          - { part: posters-33, api: 33 }
+        # Fire OS 8 is Android 11 (30); the newer images have a newer WebView
+        include: ${{ fromJSON(inputs.parts) }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4

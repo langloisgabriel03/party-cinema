@@ -28,14 +28,18 @@ done
 adb logcat -d | grep -iE "chromium|MediaPlayer|AndroidRuntime|movieposter" | tail -300 > shots/log.txt
 adb shell dumpsys webviewupdate | grep -i "current webview" >> shots/log.txt
 
-elif [ "$1" = transitions ]; then
-update
+elif [[ "$1" == transitions* ]]; then
+# transitions-<commit>: the app as published in that commit, with today's page
+if [ "$1" = transitions ]; then update; else
+  curl -sSfL -o old.apk "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/${1#transitions-}/public/kiosk.apk"
+  adb install old.apk
+fi
 adb root; sleep 3
 adb shell am start -W -n $APP/.MainActivity
 sleep 20
 adb forward tcp:9222 localabstract:webview_devtools_remote_$(adb shell pidof $APP | tr -d '\r')
 node .github/short-slides.mjs
-for i in $(seq 1 24); do # the videos are saved on the device in the background
+[ "$1" = transitions ] && for i in $(seq 1 24); do # the videos are saved on the device in the background
   sleep 5
   [ "$(adb shell ls /data/data/$APP/cache/videos 2>/dev/null | grep -vc part)" -ge 3 ] && break
 done
