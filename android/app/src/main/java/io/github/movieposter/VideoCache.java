@@ -18,7 +18,7 @@ import java.util.UUID;
  * Until a video is here it is simply streamed. A link is assumed to always be the same video.
  */
 class VideoCache {
-    private static final long KEEP_FREE = 500L * 1024 * 1024;
+    private static final long KEEP_FREE = 1024L * 1024 * 1024; // well above where Fire OS starts to complain
 
     private final File folder;
     private volatile Set<String> wanted = Collections.emptySet();
