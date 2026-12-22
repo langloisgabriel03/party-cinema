@@ -5,6 +5,7 @@ import '@fontsource/bebas-neue/400.css'
 import './tv.css'
 
 import popcorn from '@/assets/icons/popcorn.svg'
+import popcornSpilled from '@/assets/icons/popcorn-spilled.svg'
 import tomatoFresh from '@/assets/icons/tomato-fresh.svg'
 import tomatoRotten from '@/assets/icons/tomato-rotten.svg'
 import { avatarSrc } from '@/data/avatars'
@@ -208,7 +209,7 @@ async function videoSlide({ poster: item }) {
   }
   const facts = el('div', 'facts')
   if (hasScore(item.tomatometer)) facts.append(score(item.tomatometer >= 60 ? tomatoFresh : tomatoRotten, item.tomatometer))
-  if (hasScore(item.audience_score)) facts.append(score(popcorn, item.audience_score))
+  if (hasScore(item.audience_score)) facts.append(score(item.audience_score >= 60 ? popcorn : popcornSpilled, item.audience_score))
   if (item.info) facts.append(el('span', null, item.info))
   if (facts.childNodes.length) words.append(facts)
 
