@@ -11,6 +11,7 @@ import {
   normalizeConfig,
   upcomingFilms,
   youtubeId,
+  tvPlaylist,
 } from '@/data/tv'
 
 const movies = [1, 2, 3, 4].map((id) => ({ id, title: `Film ${id}` }))
@@ -71,6 +72,21 @@ describe('buildPlaylist', () => {
   it('works with only one kind', () => {
     expect(buildPlaylist([], [poster('a')])).toHaveLength(1)
     expect(buildPlaylist([{ id: 1 }], [])).toHaveLength(1)
+  })
+})
+
+describe('tvPlaylist', () => {
+  const config = { settings: { showNights: true }, posters: [{ url: 'a', enabled: true }, { url: 'b', enabled: false }] }
+
+  it('plays only the revealed slide, even one that is switched off in the list', () => {
+    const playlist = tvPlaylist({ ...config, reveal: { url: 'b', enabled: false } }, [{ movie: {} }])
+    expect(playlist).toEqual([{ type: 'poster', poster: { url: 'b', enabled: true } }])
+  })
+
+  it('goes back to the slideshow, and copes with a config saved before reveals existed', () => {
+    expect(tvPlaylist(config, []).map((s) => s.poster.url)).toEqual(['a'])
+    expect(tvPlaylist({ ...config, settings: { showNights: false } }, [{ movie: {} }])).toHaveLength(1)
+    expect(normalizeConfig({ posters: [] }).reveal).toBeNull()
   })
 })
 

@@ -10,12 +10,14 @@ import tomatoFresh from '@/assets/icons/tomato-fresh.svg'
 import tomatoRotten from '@/assets/icons/tomato-rotten.svg'
 import { avatarSrc } from '@/data/avatars'
 import { formatNightDate, todayISO } from '@/data/dates'
-import { buildPlaylist, countdownLabel, largePoster, monthsAhead, slideSeconds, TV_MONTHS_AHEAD, upcomingFilms, youtubeId } from '@/data/tv'
+import { countdownLabel, largePoster, monthsAhead, slideSeconds, TV_MONTHS_AHEAD, tvPlaylist, upcomingFilms, youtubeId } from '@/data/tv'
 import { supabase, supabaseConfigured } from '@/lib/supabaseClient'
-import { fetchPreviewConfig, fetchTvConfig } from '@/lib/tvScreen'
+import { fetchPreviewConfig, fetchTvConfig, fetchTvStamp } from '@/lib/tvScreen'
 import { playVideo } from '@/tv/video'
 
 const REFRESH_MS = 60_000
+const PUBLISHED_CHECK_MS = 10_000
+const REVEAL_CHECK_MS = 2_000 // someone is standing there, waiting for it to end
 const UPDATE_CHECK_MS = 10 * 60_000
 const SAVED = 'party-cinema-tv'
 // Opened from /posters on a phone or computer: upright, and leaves nothing behind.
@@ -28,6 +30,7 @@ let data = null // { config, plan }
 let index = 0
 let shown = null // { key, element, video, stop }
 let timer = null
+let latest = 0 // so a slow answer can't undo a newer one
 let turn = 0 // so a video that ends late can't move on a slide that already changed
 
 async function rows(query) {
@@ -62,24 +65,58 @@ async function fetchPlan() {
   return { nights, nightMovies, rsvps, profiles, movies }
 }
 
+const EMPTY_PLAN = { nights: [], nightMovies: [], rsvps: [], profiles: [], movies: [] }
+
+function playlistFor({ config, plan }) {
+  return tvPlaylist(config, upcomingFilms(plan, todayISO()))
+}
+
 async function refresh() {
+  const mine = ++latest
   // Fetched separately so a calendar outage doesn't freeze the posters, and vice versa.
   const [config, plan] = await Promise.all([
     (PREVIEW ? fetchPreviewConfig() : fetchTvConfig()).catch(() => data?.config),
     (supabaseConfigured ? fetchPlan() : Promise.reject(new Error('not configured'))).catch(() => data?.plan),
   ])
-  if (config) {
-    const first = !data
-    data = { config, plan: plan ?? { nights: [], nightMovies: [], rsvps: [], profiles: [], movies: [] } }
-    if (!PREVIEW) localStorage.setItem(SAVED, JSON.stringify(data))
-    layout()
-    if (first || !shown) show(0)
-    // A long video shouldn't have to finish before being muted, edited or removed takes effect.
-    else if (shown.video && !config.posters.some((p) => p.enabled && JSON.stringify(p) === shown.video)) show(0)
-  } else {
-    message.textContent = 'Waiting for network…'
-  }
+  if (config && mine === latest) apply(config, plan ?? EMPTY_PLAN)
+  else if (!data) message.textContent = 'Waiting for network…'
   setTimeout(refresh, data ? REFRESH_MS : 5000)
+}
+
+function apply(config, plan) {
+  const before = data?.config
+  data = { config, plan }
+  if (!PREVIEW) localStorage.setItem(SAVED, JSON.stringify(data))
+  layout()
+  if (JSON.stringify(before?.reveal ?? null) !== JSON.stringify(config.reveal ?? null)) {
+    index = 0 // a reveal starts or ends at once, and the slideshow then starts from the top
+    show(0)
+  } else if (!before || !shown) show(0)
+  // A long video shouldn't have to finish before being muted, edited or removed takes effect.
+  else if (shown.video && !playlistFor(data).some((s) => JSON.stringify(s.poster) === shown.video)) show(0)
+  if (config.reveal) preload(playlistFor({ config: { ...config, reveal: null }, plan })[0])
+}
+
+/** Has the slide that follows a reveal ready, so it appears the moment the reveal ends. */
+function preload(slide) {
+  const url = slide?.type === 'night' ? slide.film.movie.poster : slide?.poster.url
+  if (url) loadImage(slide.type === 'poster' ? [url] : [...new Set([largePoster(url), url])]).catch(() => {})
+}
+
+/** Notices a publish within seconds, without downloading everything each time. */
+async function watchPublished() {
+  if (data) {
+    try {
+      if ((await fetchTvStamp()) !== data.config.updatedAt) {
+        const mine = ++latest
+        const config = await fetchTvConfig()
+        if (mine === latest) apply(config, data.plan)
+      }
+    } catch {
+      // Offline: keep what is on screen.
+    }
+  }
+  setTimeout(watchPublished, data?.config.reveal ? REVEAL_CHECK_MS : PUBLISHED_CHECK_MS)
 }
 
 function layout() {
@@ -242,10 +279,8 @@ async function show(failed) {
   clearTimeout(timer)
   const mine = ++turn
   const today = todayISO()
-  const { config, plan } = data
-  const { settings } = config
-  const films = settings.showNights ? upcomingFilms(plan, today) : []
-  const playlist = buildPlaylist(films, config.posters)
+  const { settings } = data.config
+  const playlist = playlistFor(data)
 
   if (!playlist.length) {
     swap(null, null)
@@ -288,8 +323,11 @@ async function show(failed) {
 
   if (shown?.key !== key) {
     try {
-      swap(key, await (slide.type === 'night' ? nightSlide(slide, today) : posterSlide(slide)))
+      const element = await (slide.type === 'night' ? nightSlide(slide, today) : posterSlide(slide))
+      if (mine !== turn) return
+      swap(key, element)
     } catch {
+      if (mine !== turn) return
       index += 1
       const count = failed + 1
       if (count >= playlist.length) message.textContent = 'Posters could not be loaded'
@@ -310,6 +348,7 @@ const assetsOf = (doc) =>
 
 /** The stick never closes this page, so it has to notice a new deploy itself. */
 async function checkForUpdate() {
+  if (data?.config.reveal) return // reloading blanks the screen for a moment
   try {
     const response = await fetch(location.pathname, { cache: 'no-store' })
     if (!response.ok) return
@@ -347,6 +386,7 @@ if (PREVIEW) {
     show(0)
   })
 } else {
+  watchPublished()
   setInterval(checkForUpdate, UPDATE_CHECK_MS)
   keepOffline().catch(() => {})
 }

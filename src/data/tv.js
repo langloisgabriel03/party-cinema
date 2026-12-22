@@ -17,6 +17,7 @@ export function normalizeConfig(raw) {
   return {
     settings: { ...DEFAULT_SETTINGS, ...(raw?.settings ?? {}) },
     posters: (raw?.posters ?? []).filter((p) => p?.url || p?.video),
+    reveal: raw?.reveal ?? null, // a copy of the one slide to show, whatever the list says
   }
 }
 
@@ -81,6 +82,12 @@ export function buildPlaylist(films, posters) {
     playlist.push(nights[i % nights.length], images[i % images.length])
   }
   return playlist
+}
+
+/** Everything the TV plays now: the slideshow, or only the revealed slide while there is one. */
+export function tvPlaylist(config, films) {
+  if (config.reveal) return buildPlaylist([], [{ ...config.reveal, enabled: true }])
+  return buildPlaylist(config.settings.showNights ? films : [], config.posters)
 }
 
 export function countdownLabel(iso, today) {
