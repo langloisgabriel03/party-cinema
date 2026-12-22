@@ -118,6 +118,14 @@ export default function Dashboard() {
         {/* gaybes needs the admin code entered in this browser too, like every admin control. */}
         {canManagePosters(profile) && (!isAdmin(profile) || admin) && (
           <Link
+            to="/leds"
+            className="rounded-lg border border-neutral-700 bg-ink-raised px-2.5 py-2 text-sm font-semibold text-white transition-colors hover:border-neutral-400 hover:bg-neutral-700 sm:px-4 sm:text-base"
+          >
+            LEDs
+          </Link>
+        )}
+        {canManagePosters(profile) && (!isAdmin(profile) || admin) && (
+          <Link
             to="/posters"
             className="rounded-lg border border-neutral-700 bg-ink-raised px-2.5 py-2 text-sm font-semibold text-white transition-colors hover:border-neutral-400 hover:bg-neutral-700 sm:px-4 sm:text-base"
           >
