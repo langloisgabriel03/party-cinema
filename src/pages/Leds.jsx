@@ -11,16 +11,16 @@ const bands = (...colors) =>
 const RAINBOW = 'linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)'
 
 const MOVING = [
-  { id: 'relay', label: 'Relay', uses: [1, 2, 3, 4], preview: (c) => bands(c[1], '#fff', c[2], '#fff', c[3], '#fff', c[4]) },
-  { id: 'zipper', label: 'Zipper', uses: [1, 2, 3, 4], preview: (c) => `linear-gradient(90deg, ${c[1]} 0 45%, #fff 50%, ${c[2]} 55%)` },
-  { id: 'bloom', label: 'Bloom', uses: [1, 2, 3, 4], preview: (c) => bands(c[1], c[2], c[1], c[2], c[1]) },
+  { id: 'relay', label: 'Relay', uses: [1, 2, 3, 4], preview: (c) => bands(c[1], c[2], c[3], c[4], c[1], c[2]) },
+  { id: 'zipper', label: 'Zipper', uses: [1, 2, 3, 4], preview: (c) => bands(c[1], c[2], c[2], c[3]) },
+  { id: 'bloom', label: 'Bloom', uses: [1, 2, 3, 4], preview: (c) => bands(c[1], c[2], c[3], c[4], c[1]) },
   { id: 'dominoes', label: 'Dominoes', uses: [1, 2, 3, 4], preview: (c) => `repeating-linear-gradient(90deg, ${c[1]} 0 12px, ${c[2]} 12px 24px, ${c[3]} 24px 36px)` },
   { id: 'convoy', label: 'Convoy', uses: [1, 2, 3, 4], preview: (c) => `linear-gradient(90deg, #000, ${c[1]} 30% 48%, #000 48%, ${c[2]} 80%)` },
   { id: 'accordion', label: 'Accordion', uses: [1, 2, 3, 4], preview: (c) => `linear-gradient(90deg, ${c[1]} 0 20%, #000 20% 25%, ${c[2]} 25% 45%, #000 45% 75%, ${c[3]} 75%)` },
   { id: 'crossing', label: 'Crossing', uses: [1, 2, 3, 4], preview: (c) => `linear-gradient(90deg, #000, ${c[1]} 45%, ${c[3]} 55%, #000)` },
   { id: 'stack', label: 'Stack', uses: [1, 2, 3, 4], preview: (c) => bands('#000', '#000', c[1], c[2], c[3], c[4]) },
-  { id: 'bounce', label: 'Bounce', uses: [1, 2, 3, 4], preview: (c) => bands('#000', c[1], '#fff', c[2], '#000') },
-  { id: 'ripples', label: 'Ripples', uses: [1, 2, 3, 4], preview: (c) => `linear-gradient(90deg, #000, ${c[1]} 15%, #000 40% 60%, ${c[1]} 85%, #000)` },
+  { id: 'bounce', label: 'Bounce', uses: [1, 2, 3, 4], preview: (c) => bands('#000', c[1], c[2], '#000', c[3]) },
+  { id: 'ripples', label: 'Ripples', uses: [1, 2, 3, 4], preview: (c) => `linear-gradient(90deg, #000, ${c[1]} 15%, #000 40% 60%, ${c[2]} 85%, #000)` },
   { id: 'flow', label: 'Flow', uses: [1, 2, 3, 4], preview: (c) => `linear-gradient(90deg, ${c[1]}, ${c[2]}, ${c[3]}, ${c[4]})` },
 ]
 const CLASSICS = [
@@ -55,11 +55,14 @@ const PRESETS = [
   '#ff0000', '#ff4000', '#ff9000', '#ffd000', '#60ff00', '#008000', '#00ff90',
   '#009696', '#0080ff', '#0000ff', '#6000ff', '#c000ff', '#ff0080', '#ffffff',
 ]
+// Moving colors with randomColors on: the ESP32 picks them, these are only for the previews.
+const RANDOM_PREVIEW = ['', '#ff0080', '#00d060', '#6000ff', '#ff9000']
 
 const DEFAULTS = {
   animation: 'rainbowChase',
   colors: ['#0000ff', '#009696', '#008000', '#0000ff', '#ff0000'],
   brightness: 255,
+  randomColors: true,
   strip2: { color: '#008000', effect: 'solid' },
 }
 
@@ -70,12 +73,13 @@ const card = 'flex flex-col gap-4 rounded-2xl bg-ink-soft p-4'
 const pressed = (on) => (on ? 'border-white bg-ink-raised' : 'border-neutral-800 hover:border-neutral-500')
 
 /** One tap on a preset, or the rainbow circle for any other color. */
-function Palette({ value, onChange }) {
-  const custom = !PRESETS.includes(value.toLowerCase())
+function Palette({ value, onChange, white = true }) {
+  const presets = white ? PRESETS : PRESETS.filter((color) => color !== '#ffffff')
+  const custom = !presets.includes(value.toLowerCase())
   const dot = 'aspect-square w-full cursor-pointer rounded-full border-2 transition-transform active:scale-90'
   return (
     <div className="grid grid-cols-5 gap-3 sm:grid-cols-8">
-      {PRESETS.map((color) => (
+      {presets.map((color) => (
         <button
           key={color}
           type="button"
@@ -137,7 +141,8 @@ export default function Leds() {
   }
 
   const now = () => latest.current ?? state
-  const uses = ANIMATIONS.find((a) => a.id === state?.animation)?.uses ?? []
+  const moving = MOVING.some((a) => a.id === state?.animation)
+  const uses = moving && state.randomColors ? [] : (ANIMATIONS.find((a) => a.id === state?.animation)?.uses ?? [])
   const active = uses.includes(slot) ? slot : uses[0]
   const percent = state ? Math.round((state.brightness / 255) * 100) : 0
 
@@ -193,13 +198,34 @@ export default function Leds() {
                         aria-pressed={state.animation === id}
                         className={`flex cursor-pointer flex-col gap-1.5 rounded-xl border-2 p-1.5 transition active:scale-95 ${pressed(state.animation === id)}`}
                       >
-                        <span className="h-5 w-full rounded-md ring-1 ring-white/10" style={{ background: preview(state.colors) }} />
+                        <span className="h-5 w-full rounded-md ring-1 ring-white/10" style={{ background: preview(animations === MOVING && state.randomColors ? RANDOM_PREVIEW : state.colors) }} />
                         <span className="text-xs font-semibold sm:text-sm">{label}</span>
                       </button>
                     ))}
                   </div>
                 </div>
               ))}
+
+              {moving && (
+                <div className="flex gap-1 rounded-xl bg-ink p-1">
+                  {[
+                    [true, '🎲 Random colors'],
+                    [false, 'My colors'],
+                  ].map(([random, label]) => (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => change({ randomColors: random })}
+                      aria-pressed={state.randomColors === random}
+                      className={`flex-1 cursor-pointer rounded-lg py-2 text-sm font-semibold ${
+                        state.randomColors === random ? 'bg-brand text-white' : 'text-neutral-400 hover:text-white'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {uses.length > 0 && (
                 <>
@@ -221,6 +247,7 @@ export default function Leds() {
                   )}
                   <Palette
                     value={state.colors[active]}
+                    white={!moving}
                     onChange={(color) => change({ colors: now().colors.map((c, j) => (j === active ? color : c)) })}
                   />
                 </>
