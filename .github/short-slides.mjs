@@ -14,7 +14,7 @@ const expression = `(() => {
         const on = row.config.posters.filter((p) => p.enabled)
         row.config.settings = { ...row.config.settings, seconds: 5, showNights: false }
         row.config.cover = null
-        row.config.posters = [...on.filter((p) => p.kind === 'video').map((p) => ({ ...p, seconds: 9, from: /Revenge/.test(p.title) ? 1.3 : null })),
+        row.config.posters = [...on.filter((p) => p.kind === 'video').map((p) => ({ ...p, seconds: 9, from: null })),
           ...on.filter((p) => p.kind !== 'video').slice(0, 2)]
       }
       return row
