@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import AppHeader from '@/components/AppHeader'
+import RevealBox from '@/components/RevealBox'
 import TvPreviewDialog from '@/components/TvPreviewDialog'
 import VideoSlideFields from '@/components/VideoSlideFields'
 import { formatNightDate, todayISO } from '@/data/dates'
 import { groupWatchlist, referencedMovieIds } from '@/data/plan'
-import { isPlayableVideo, upcomingFilms, youtubeId } from '@/data/tv'
-import { fetchTvConfig, publishReveal, publishTvConfig } from '@/lib/tvScreen'
+import { coverUrl, isPlayableVideo, upcomingFilms, youtubeId } from '@/data/tv'
+import { fetchTvConfig, publishCover, publishTvConfig } from '@/lib/tvScreen'
 import { useAppStore } from '@/store/useAppStore'
 import { useMovieCatalogStore } from '@/store/useMovieCatalogStore'
 import { usePlanStore } from '@/store/usePlanStore'
@@ -30,6 +31,7 @@ export default function Posters() {
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
+  const saving = useRef(Promise.resolve()) // one save at a time, in order
 
   const profiles = useAppStore((state) => state.profiles)
   const watchlist = usePlanStore((state) => state.watchlist)
@@ -50,12 +52,12 @@ export default function Posters() {
     if (ids.length) ensureMovies(ids)
   }, [watchlist, nightMovies, ensureMovies])
 
-  // Coming back to this page: the reveal may have been started or ended from another phone.
+  // Back on this page: the reveal box may have been switched from another phone.
   useEffect(() => {
     const check = () => {
       if (document.hidden) return
-      fetchTvConfig().then(
-        ({ reveal: current }) => setConfig((now) => now && { ...now, reveal: current }),
+      saving.current = saving.current.then(fetchTvConfig).then(
+        ({ cover }) => setConfig((now) => now && { ...now, cover }),
         () => {}
       )
     }
@@ -122,32 +124,13 @@ export default function Posters() {
     setOpenId(id)
   }
 
-  /** Straight to the TV, unlike everything else here, and without publishing unfinished edits. */
-  const reveal = async (slide) => {
-    const name = slide?.title || 'this poster'
-    if (slide && !window.confirm(`Show only “${name}” on the TV now, until you end the reveal?`)) return
-    setBusy(true)
-    setStatus(slide ? 'Starting the reveal…' : 'Ending the reveal…')
-    try {
-      await publishReveal(slide)
-      setConfig((current) => ({ ...current, reveal: slide }))
-      setStatus(slide ? '' : `The slideshow is back in a few seconds.${dirty ? ' You still have unpublished changes.' : ''}`)
-    } catch (error) {
-      setStatus(error.message)
-    }
-    setBusy(false)
+  /** The reveal box goes straight to the TV: no Publish, and nothing else is published with it. */
+  const saveCover = (cover) => {
+    setConfig((now) => ({ ...now, cover }))
+    const save = saving.current.then(() => publishCover(cover))
+    saving.current = save.catch(() => {})
+    return save
   }
-
-  const revealButton = (slide) => (
-    <button
-      type="button"
-      onClick={() => reveal(slide)}
-      disabled={busy || (slide.kind === 'video' && !isPlayableVideo(slide.video))}
-      className="cursor-pointer rounded border border-neutral-700 px-3 py-1 text-sm hover:border-neutral-400 disabled:cursor-not-allowed disabled:opacity-40"
-    >
-      ⭐ Reveal
-    </button>
-  )
 
   const publish = async () => {
     const broken = config.posters.find((p) => p.kind === 'video' && p.enabled && !isPlayableVideo(p.video))
@@ -158,12 +141,13 @@ export default function Posters() {
     setBusy(true)
     setStatus('Publishing…')
     try {
-      // The reveal may have been started or ended from another phone since this page opened.
-      const { reveal: current } = await fetchTvConfig()
-      await publishTvConfig({ ...config, reveal: current })
-      setConfig((now) => ({ ...now, reveal: current }))
+      await saving.current
+      // The reveal box is saved on its own, maybe from another phone since this page opened.
+      const { cover } = await fetchTvConfig()
+      await publishTvConfig({ ...config, cover })
+      setConfig((now) => ({ ...now, cover }))
       setDirty(false)
-      setStatus(current ? 'Published ✔ It shows once you end the reveal.' : 'Published ✔ The TV updates in a few seconds.')
+      setStatus(coverUrl({ cover }) ? 'Published ✔ Hidden until you switch the reveal poster off.' : 'Published ✔ The TV updates in a few seconds.')
     } catch (error) {
       setStatus(error.message)
     }
@@ -196,6 +180,8 @@ export default function Posters() {
           <p className="text-neutral-500">{status || 'Loading…'}</p>
         ) : (
           <>
+            <RevealBox cover={config.cover} onSave={saveCover} />
+
             <section className="rounded-lg bg-ink-soft p-4">
               <label className="flex items-center gap-2 font-semibold">
                 <input
@@ -286,26 +272,21 @@ export default function Posters() {
                             posters: [{ ...poster, enabled: true }],
                           })
                         }
-                      >
-                        {revealButton(poster)}
-                      </VideoSlideFields>
+                      />
                     ) : (
-                      <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2">
-                        <label className="flex items-center gap-2 text-sm text-neutral-400">
-                          Show for
-                          <input
-                            type="number"
-                            min={3}
-                            max={600}
-                            placeholder={config.settings.seconds}
-                            value={poster.seconds ?? ''}
-                            onChange={(e) => updatePoster(i, { seconds: Number(e.target.value) || null })}
-                            className="w-16 rounded border border-neutral-700 bg-ink-raised px-2 py-1 text-white outline-none placeholder:text-neutral-500 focus:border-neutral-400"
-                          />
-                          seconds
-                        </label>
-                        {revealButton(poster)}
-                      </div>
+                      <label className="flex w-full items-center gap-2 text-sm text-neutral-400">
+                        Show for
+                        <input
+                          type="number"
+                          min={3}
+                          max={600}
+                          placeholder={config.settings.seconds}
+                          value={poster.seconds ?? ''}
+                          onChange={(e) => updatePoster(i, { seconds: Number(e.target.value) || null })}
+                          className="w-16 rounded border border-neutral-700 bg-ink-raised px-2 py-1 text-white outline-none placeholder:text-neutral-500 focus:border-neutral-400"
+                        />
+                        seconds{!poster.seconds && ' (default)'}
+                      </label>
                     )}
                   </li>
                 ))}
@@ -344,24 +325,9 @@ export default function Posters() {
             </section>
 
             <div className="sticky bottom-0 bg-ink py-3">
-              {config.reveal && (
-                <div className="mb-2 flex items-center gap-3 rounded-lg border border-amber-400 bg-ink-soft p-3">
-                  <p className="min-w-0 flex-1 text-sm">
-                    ⭐ The TV shows only <b>{config.reveal.title || 'one poster'}</b>
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => reveal(null)}
-                    disabled={busy}
-                    className="cursor-pointer rounded bg-amber-400 px-4 py-2.5 font-semibold text-black hover:bg-amber-300 disabled:opacity-40"
-                  >
-                    End reveal
-                  </button>
-                </div>
-              )}
               <p className="min-h-5 text-sm text-amber-300">{status}</p>
               <div className="mt-1 flex gap-3">
-                <button type="button" onClick={() => setPreview({ ...config, reveal: null })} className={`${SMALL} px-5`}>▶ Preview</button>
+                <button type="button" onClick={() => setPreview({ ...config, cover: null })} className={`${SMALL} px-5`}>▶ Preview</button>
                 <button
                   type="button"
                   onClick={publish}

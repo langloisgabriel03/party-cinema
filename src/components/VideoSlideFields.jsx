@@ -20,7 +20,7 @@ function Field({ label, ...props }) {
 }
 
 /** The extra details of a video slide on /posters. The title sits in the row above. */
-export default function VideoSlideFields({ slide, watchlistEntries, open, onToggle, onChange, onPreview, children }) {
+export default function VideoSlideFields({ slide, watchlistEntries, open, onToggle, onChange, onPreview }) {
   const text = (key) => ({ value: slide[key] ?? '', onChange: (e) => onChange({ [key]: e.target.value }) })
   const number = (key) => ({
     type: 'number',
@@ -64,7 +64,6 @@ export default function VideoSlideFields({ slide, watchlistEntries, open, onTogg
         >
           ▶ Preview
         </button>
-        {children}
       </div>
 
       {open && (

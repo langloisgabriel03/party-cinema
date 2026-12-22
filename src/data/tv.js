@@ -17,7 +17,7 @@ export function normalizeConfig(raw) {
   return {
     settings: { ...DEFAULT_SETTINGS, ...(raw?.settings ?? {}) },
     posters: (raw?.posters ?? []).filter((p) => p?.url || p?.video),
-    reveal: raw?.reveal ?? null, // a copy of the one slide to show, whatever the list says
+    cover: { url: '', enabled: false, ...raw?.cover }, // the reveal box: one image over everything
   }
 }
 
@@ -84,9 +84,15 @@ export function buildPlaylist(films, posters) {
   return playlist
 }
 
-/** Everything the TV plays now: the slideshow, or only the revealed slide while there is one. */
+/** The image hiding the whole slideshow until a reveal, or null when it is switched off. */
+export function coverUrl(config) {
+  return (config?.cover?.enabled && config.cover.url) || null
+}
+
+/** Everything the TV plays now: only the cover while it is on, otherwise the slideshow. */
 export function tvPlaylist(config, films) {
-  if (config.reveal) return buildPlaylist([], [{ ...config.reveal, enabled: true }])
+  const url = coverUrl(config)
+  if (url) return buildPlaylist([], [{ url, enabled: true }])
   return buildPlaylist(config.settings.showNights ? films : [], config.posters)
 }
 

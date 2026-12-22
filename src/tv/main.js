@@ -10,14 +10,14 @@ import tomatoFresh from '@/assets/icons/tomato-fresh.svg'
 import tomatoRotten from '@/assets/icons/tomato-rotten.svg'
 import { avatarSrc } from '@/data/avatars'
 import { formatNightDate, todayISO } from '@/data/dates'
-import { countdownLabel, largePoster, monthsAhead, slideSeconds, TV_MONTHS_AHEAD, tvPlaylist, upcomingFilms, youtubeId } from '@/data/tv'
+import { countdownLabel, coverUrl, largePoster, monthsAhead, slideSeconds, TV_MONTHS_AHEAD, tvPlaylist, upcomingFilms, youtubeId } from '@/data/tv'
 import { supabase, supabaseConfigured } from '@/lib/supabaseClient'
 import { fetchPreviewConfig, fetchTvConfig, fetchTvStamp } from '@/lib/tvScreen'
 import { playVideo } from '@/tv/video'
 
 const REFRESH_MS = 60_000
 const PUBLISHED_CHECK_MS = 10_000
-const REVEAL_CHECK_MS = 2_000 // someone is standing there, waiting for it to end
+const REVEAL_CHECK_MS = 2_000 // while the cover is on: people are waiting for the reveal
 const UPDATE_CHECK_MS = 10 * 60_000
 const SAVED = 'party-cinema-tv'
 // Opened from /posters on a phone or computer: upright, and leaves nothing behind.
@@ -88,16 +88,16 @@ function apply(config, plan) {
   data = { config, plan }
   if (!PREVIEW) localStorage.setItem(SAVED, JSON.stringify(data))
   layout()
-  if (JSON.stringify(before?.reveal ?? null) !== JSON.stringify(config.reveal ?? null)) {
-    index = 0 // a reveal starts or ends at once, and the slideshow then starts from the top
+  if (coverUrl(before) !== coverUrl(config)) {
+    index = 0 // at once, and the slideshow starts from the top
     show(0)
   } else if (!before || !shown) show(0)
   // A long video shouldn't have to finish before being muted, edited or removed takes effect.
   else if (shown.video && !playlistFor(data).some((s) => JSON.stringify(s.poster) === shown.video)) show(0)
-  if (config.reveal) preload(playlistFor({ config: { ...config, reveal: null }, plan })[0])
+  if (coverUrl(config)) preload(playlistFor({ config: { ...config, cover: null }, plan })[0])
 }
 
-/** Has the slide that follows a reveal ready, so it appears the moment the reveal ends. */
+/** Has the first slide ready behind the cover, so it appears the moment of the reveal. */
 function preload(slide) {
   const url = slide?.type === 'night' ? slide.film.movie.poster : slide?.poster.url
   if (url) loadImage(slide.type === 'poster' ? [url] : [...new Set([largePoster(url), url])]).catch(() => {})
@@ -116,7 +116,7 @@ async function watchPublished() {
       // Offline: keep what is on screen.
     }
   }
-  setTimeout(watchPublished, data?.config.reveal ? REVEAL_CHECK_MS : PUBLISHED_CHECK_MS)
+  setTimeout(watchPublished, coverUrl(data?.config) ? REVEAL_CHECK_MS : PUBLISHED_CHECK_MS)
 }
 
 function layout() {
@@ -348,7 +348,7 @@ const assetsOf = (doc) =>
 
 /** The stick never closes this page, so it has to notice a new deploy itself. */
 async function checkForUpdate() {
-  if (data?.config.reveal) return // reloading blanks the screen for a moment
+  if (coverUrl(data?.config)) return // reloading blanks the screen for a moment
   try {
     const response = await fetch(location.pathname, { cache: 'no-store' })
     if (!response.ok) return

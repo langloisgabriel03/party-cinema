@@ -30,12 +30,9 @@ export async function fetchTvStamp() {
   return data?.updated_at
 }
 
-/**
- * Shows only `slide` on the TV, or the slideshow again when it is null. Changes nothing else of
- * what is published, so edits still being made on /posters stay unpublished.
- */
-export async function publishReveal(slide) {
-  await publishTvConfig({ ...(await fetchTvConfig()), reveal: slide })
+/** Saves the reveal box alone, so edits still being made to the slides stay unpublished. */
+export async function publishCover(cover) {
+  await publishTvConfig({ ...(await fetchTvConfig()), cover })
 }
 
 export async function publishTvConfig(config) {

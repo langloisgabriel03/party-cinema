@@ -78,15 +78,16 @@ describe('buildPlaylist', () => {
 describe('tvPlaylist', () => {
   const config = { settings: { showNights: true }, posters: [{ url: 'a', enabled: true }, { url: 'b', enabled: false }] }
 
-  it('plays only the revealed slide, even one that is switched off in the list', () => {
-    const playlist = tvPlaylist({ ...config, reveal: { url: 'b', enabled: false } }, [{ movie: {} }])
-    expect(playlist).toEqual([{ type: 'poster', poster: { url: 'b', enabled: true } }])
+  it('plays only the cover while it is on', () => {
+    const playlist = tvPlaylist({ ...config, cover: { url: 'c', enabled: true } }, [{ movie: {} }])
+    expect(playlist).toEqual([{ type: 'poster', poster: { url: 'c', enabled: true } }])
   })
 
-  it('goes back to the slideshow, and copes with a config saved before reveals existed', () => {
-    expect(tvPlaylist(config, []).map((s) => s.poster.url)).toEqual(['a'])
-    expect(tvPlaylist({ ...config, settings: { showNights: false } }, [{ movie: {} }])).toHaveLength(1)
-    expect(normalizeConfig({ posters: [] }).reveal).toBeNull()
+  it('plays the slides when it is off, empty, or from before it existed', () => {
+    for (const cover of [undefined, null, { url: 'c', enabled: false }, { url: '', enabled: true }]) {
+      expect(tvPlaylist({ ...config, cover }, []).map((s) => s.poster.url)).toEqual(['a'])
+    }
+    expect(normalizeConfig({ posters: [] }).cover).toEqual({ url: '', enabled: false })
   })
 })
 
