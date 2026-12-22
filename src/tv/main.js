@@ -263,6 +263,9 @@ async function show(failed) {
       const { slide: element, box } = await videoSlide(slide)
       if (mine !== turn) return
       swap(key, element)
+      // The fade starts just above the words, however tall they are, so the poster stays bright.
+      const words = element.querySelector('.words')
+      element.style.setProperty('--words', `${(100 * words.offsetTop) / stage.clientHeight}%`)
       message.textContent = ''
       const video = playVideo(slide.poster, box)
       shown.stop = video.stop
