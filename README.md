@@ -182,9 +182,13 @@ and gaybes profiles). The page has no login, so anyone with the link sees names 
 One-time setup: run `supabase/tv_schema.sql`. Publishing is open to anyone holding the anon key.
 
 Video slides (YouTube or a direct .mp4 link) play to the end, or for a set time, then the slideshow
-moves on. Sound is chosen per video. On the stick,
+moves on. Sound is chosen per video. The first picture of an .mp4 is taken when you publish, and shows
+while the video loads. On the stick,
 .mp4 files are played by the app itself (version 1.3 or later): Fire TV's WebView shows a rotated
 video black. YouTube videos still depend on the WebView.
+
+What is known to play smoothly on the real stick, and what broke it, is in
+`.claude/skills/restaurant-tv/SKILL.md`.
 
 ### Fire TV app
 
