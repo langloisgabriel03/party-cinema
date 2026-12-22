@@ -2,10 +2,12 @@ package io.github.movieposter;
 
 import android.app.Activity;
 import android.graphics.Bitmap;
+import android.net.http.SslError;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.SslErrorHandler;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -18,6 +20,8 @@ public class MainActivity extends Activity {
     private static final String URL = "https://tooning.co/tv/";
     private WebView web;
     private VideoLayer video;
+    private View cover; // black until the page is there, instead of the WebView's error page
+    private boolean failed;
     private final Runnable retry = () -> web.loadUrl(URL);
 
     @Override
@@ -35,16 +39,26 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                failed = false;
                 video.release(); // the page reloads itself after a deploy
             }
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 // No network yet (common right after boot): try again shortly.
-                if (request.isForMainFrame()) {
-                    view.removeCallbacks(retry);
-                    view.postDelayed(retry, 10000);
-                }
+                if (request.isForMainFrame()) retrySoon();
+            }
+
+            @Override
+            public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
+                // Without power the stick forgets the time, so certificates look invalid at first.
+                handler.cancel();
+                if (error.getUrl().startsWith(URL)) retrySoon();
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (!failed) cover.setVisibility(View.GONE);
             }
 
             @Override
@@ -55,10 +69,20 @@ public class MainActivity extends Activity {
         });
         FrameLayout root = new FrameLayout(this);
         root.addView(web);
+        cover = new View(this);
+        cover.setBackgroundColor(0xff000000);
+        root.addView(cover);
         setContentView(root);
         video = new VideoLayer(root);
         web.addJavascriptInterface(video, "TvPlayer");
         web.loadUrl(URL);
+    }
+
+    private void retrySoon() {
+        failed = true;
+        cover.setVisibility(View.VISIBLE);
+        web.removeCallbacks(retry);
+        web.postDelayed(retry, 2000);
     }
 
     @Override
@@ -76,6 +100,7 @@ public class MainActivity extends Activity {
         video.setPaused(true);
         web.onPause();
         super.onPause();
+        if (!isFinishing()) web.post(() -> BootReceiver.returnDuringStartup(this));
     }
 
     @Override

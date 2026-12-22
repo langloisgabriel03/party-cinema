@@ -5,15 +5,18 @@ APP=io.github.movieposter
 mkdir -p shots
 top() { adb shell dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity"; }
 
+update() {
+  echo "== update keeps the permission"
+  adb install -r kiosk.apk
+  adb shell appops set $APP SYSTEM_ALERT_WINDOW allow
+  adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+  adb shell appops get $APP SYSTEM_ALERT_WINDOW
+}
+
 adb shell wm size 1920x1080
 adb shell wm density 320
-echo "== update keeps the permission"
-adb install kiosk.apk
-adb shell appops set $APP SYSTEM_ALERT_WINDOW allow
-adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-adb shell appops get $APP SYSTEM_ALERT_WINDOW
-
 if [ "$1" = screenshots ]; then
+update
 echo "== screenshots"
 adb logcat -c
 adb shell am start -W -n $APP/.MainActivity
@@ -26,22 +29,25 @@ adb shell dumpsys webviewupdate | grep -i "current webview" >> shots/log.txt
 
 else
 
-adb shell am start -W -n $APP/.MainActivity
-sleep 15
-for mode in allow deny; do
-  echo "== restart with permission: $mode"
-  adb shell appops set $APP SYSTEM_ALERT_WINDOW $mode
-  sleep 15 # the setting is saved to disk a moment later
-  adb reboot
-  sleep 10
-  adb wait-for-device
-  opened=no
-  for i in $(seq 1 50); do
-    if top | grep -q $APP; then opened="yes, after $((i * 3))s"; break; fi
-    sleep 3
+# Seconds since power-on, twice for each app: when the menu and the posters were drawn.
+boots() {
+  adb shell am start -W -n $APP/.MainActivity | grep -E "Status|Error"
+  sleep 12
+  for n in 1 2; do
+    adb shell appops set $APP SYSTEM_ALERT_WINDOW $2
+    sleep 12 # the setting is saved to disk a moment later
+    adb reboot
+    sleep 10
+    adb wait-for-device
+    sleep 75
+    echo "== $1, permission $2, restart $n"
+    adb logcat -d -v uptime | grep -E "ActivityTaskManager: (START|Displayed)|ActivityManager: (Start proc.*$APP|Finished processing BOOT)|BootReceiver|FATAL|AndroidRuntime.*movieposter|movieposter.*(crash|ANR)" | cut -c1-210 | head -24
+    echo "in front now:$(top)"
   done
-  echo "opened by itself: $opened"
-  adb shell appops get $APP SYSTEM_ALERT_WINDOW
-  adb logcat -d | grep -iE "$APP|background activity|BOOT_COMPLETED" | grep -v "PackageManager" | tail -15
-done
+}
+adb install kiosk.apk
+boots released allow
+update
+boots new allow
+boots new deny
 fi
