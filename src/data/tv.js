@@ -110,14 +110,6 @@ export function largePoster(url) {
     .replace(/-0-\d+-0-\d+-crop/, '-0-1000-0-1500-crop')
 }
 
-/** A Shopify-hosted poster at the TV's size: a full-size one takes 60 MB of a Fire Stick's memory. */
-export function tvSize(url) {
-  if (!/^https:\/\/cdn\.shopify\.com\/s\/files\//.test(url)) return url
-  const sized = new URL(url)
-  if (!sized.searchParams.has('width')) sized.searchParams.set('width', '1440')
-  return sized.href
-}
-
 /** What a video's saved first picture belongs to: another link or start needs another picture. */
 export const stillKey = (poster) => `${poster.video}@${Number(poster.from) || 0} first`
 

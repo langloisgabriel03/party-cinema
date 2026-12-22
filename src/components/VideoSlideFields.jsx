@@ -111,7 +111,6 @@ export default function VideoSlideFields({ slide, watchlistEntries, open, onTogg
               <option value="whole">Whole video</option>
             </select>
           </label>
-          <Field label="Start at (seconds, blank = beginning)" type="number" min={0} step={0.1} value={slide.from ?? ''} onChange={(e) => onChange({ from: e.target.value === '' ? null : Number(e.target.value) })} />
           <Field label="Stop after (seconds, blank = whole video)" type="number" min={5} value={slide.seconds ?? ''} onChange={(e) => onChange({ seconds: Number(e.target.value) || null })} />
         </div>
       )}

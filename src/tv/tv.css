@@ -11,7 +11,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color:
 #message { position: absolute; bottom: 8%; width: 100%; text-align: center; color: #888; font-size: 2em; }
 #message:empty { display: none; }
 
-.slide { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; opacity: 0; transition: opacity 1s; }
+.slide { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1s; }
 .slide.on { opacity: 1; }
 .poster-image { width: 100%; height: 100%; object-fit: contain; }
 .cover .poster-image { object-fit: cover; }
@@ -78,9 +78,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color:
 .score b { font-size: 2.3em; }
 
 .screen { --height: 35.5em; position: relative; height: var(--height); overflow: hidden; background: #000; border-radius: .8em;
-  opacity: 0; transition: opacity .7s;
   box-shadow: 0 0 0 1px rgba(255,255,255,.18), 0 2em 5em rgba(0,0,0,.8); }
-.framed .screen { opacity: 1; } /* never an empty frame: it has the video's first picture, or waits for the video */
 .screen .still { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
 .screen video { position: relative; display: block; width: 100%; height: 100%; object-fit: cover; }
 /* A YouTube player can't object-fit, so it is made 16:9 at full height and centred. */

@@ -10,14 +10,13 @@ import tomatoFresh from '@/assets/icons/tomato-fresh.svg'
 import tomatoRotten from '@/assets/icons/tomato-rotten.svg'
 import { avatarSrc } from '@/data/avatars'
 import { formatNightDate, todayISO } from '@/data/dates'
-import { countdownLabel, coverUrl, largePoster, monthsAhead, slideSeconds, stillUrls, TV_MONTHS_AHEAD, tvPlaylist, tvSize, upcomingFilms, youtubeId } from '@/data/tv'
+import { countdownLabel, coverUrl, largePoster, monthsAhead, slideSeconds, stillUrls, TV_MONTHS_AHEAD, tvPlaylist, upcomingFilms, youtubeId } from '@/data/tv'
 import { supabase, supabaseConfigured } from '@/lib/supabaseClient'
 import { fetchPreviewConfig, fetchTvConfig, fetchTvStamp } from '@/lib/tvScreen'
-import { keepVideos, playVideo } from '@/tv/video'
+import { playVideo } from '@/tv/video'
 
 const REFRESH_MS = 60_000
 const PUBLISHED_CHECK_MS = 10_000
-const PRELOAD_AFTER_MS = 4000 // a video that is just starting needs the Wi-Fi first
 const REVEAL_CHECK_MS = 2_000 // while the cover is on: people are waiting for the reveal
 const UPDATE_CHECK_MS = 10 * 60_000
 const SAVED = 'party-cinema-tv'
@@ -93,7 +92,6 @@ function apply(config, plan) {
   data = { config, plan }
   if (!PREVIEW) localStorage.setItem(SAVED, JSON.stringify(data))
   layout()
-  if (!PREVIEW) keepVideos(config.posters)
   if (coverUrl(before) !== coverUrl(config)) {
     index = 0 // at once, and the slideshow starts from the top
     show(0)
@@ -103,10 +101,10 @@ function apply(config, plan) {
   if (coverUrl(config)) preload(playlistFor({ config: { ...config, cover: null }, plan })[0])
 }
 
-/** Has a slide's poster loaded before its turn, or behind the cover before the reveal. */
+/** Has the first slide ready behind the cover, so it appears the moment of the reveal. */
 function preload(slide) {
   const url = slide?.type === 'night' ? slide.film.movie.poster : slide?.poster.url
-  if (url) loadImage(slide.type === 'poster' ? posterUrls(url) : [...posterUrls(largePoster(url)), url]).catch(() => {})
+  if (url) loadImage(slide.type === 'poster' ? [url] : [...new Set([largePoster(url), url])]).catch(() => {})
 }
 
 /** Notices a publish within seconds, without downloading everything each time. */
@@ -142,15 +140,12 @@ function el(tag, className, text) {
   return node
 }
 
-const posterUrls = (url) => [...new Set([tvSize(url), url])]
-
 /** Resolves with the first of `urls` that loads, so a slide never appears half-drawn. */
 function loadImage(urls) {
   const [url, ...others] = urls
   return new Promise((resolve, reject) => {
     const image = new Image()
-    // Decoded too, or a big poster would hold up the start of the fade.
-    image.onload = () => image.decode().catch(() => {}).then(() => resolve(url))
+    image.onload = () => resolve(url)
     image.onerror = () => (others.length ? loadImage(others).then(resolve, reject) : reject(new Error(url)))
     image.src = url
   })
@@ -210,7 +205,7 @@ async function nightSlide({ film, index: position, total }, today) {
 }
 
 async function posterSlide({ poster }) {
-  const url = await loadImage(posterUrls(poster.url))
+  const url = await loadImage([poster.url])
   const slide = el('div', 'slide')
   slide.append(image(url, 'poster-image'))
   return slide
@@ -239,8 +234,8 @@ const hasScore = (value) => value != null && value !== ''
 /** Resolves to the slide plus `box`, the empty screen the video goes into once visible. */
 async function videoSlide({ poster: item }) {
   const id = youtubeId(item.video)
-  const thumbnails = id ? ['maxresdefault', 'hqdefault'].map((size) => `https://i.ytimg.com/vi/${id}/${size}.jpg`) : []
-  const art = item.url ? [...posterUrls(largePoster(item.url)), item.url, ...thumbnails] : thumbnails
+  const stills = id ? ['maxresdefault', 'hqdefault'].map((size) => `https://i.ytimg.com/vi/${id}/${size}.jpg`) : []
+  const art = item.url ? [...new Set([largePoster(item.url), item.url]), ...stills] : stills
   const hero = art.length ? await loadImage(art).catch(() => null) : null
 
   const slide = el('div', 'slide')
@@ -263,12 +258,9 @@ async function videoSlide({ poster: item }) {
 
   const box = el('div', `screen ${item.crop || 'fill'}`)
   // The video's own first picture, so it only has to start moving.
-  const stills = stillUrls(item)
-  const first = stills.length ? await loadImage(stills).catch(() => null) : null
-  if (first) {
-    box.append(image(first, 'still'))
-    slide.classList.add('framed')
-  }
+  const pictures = stillUrls(item)
+  const first = pictures.length ? await loadImage(pictures).catch(() => null) : null
+  if (first) box.append(image(first, 'still'))
   cinema.append(words, box)
   if (item.details) cinema.append(el('p', 'details', item.details))
   slide.append(cinema)
@@ -285,13 +277,11 @@ function swap(key, element) {
     element.classList.add('on')
   }
   if (old) {
-    // An app that takes its video away at once uncovers this frame: show what comes next there.
+    // The app takes its video away at once, which uncovers this frame: show what comes next there.
     const still = old.querySelector('.still')
     const next = element?.querySelector('.still')
     if (still && next) still.src = next.src
-    if (!still) old.classList.remove('framed')
-    // Stays underneath while the new slide fades in: fading both at once dips to dark.
-    if (!element) old.classList.remove('on')
+    old.classList.remove('on')
     setTimeout(() => old.remove(), 1100)
   }
 }
@@ -313,7 +303,6 @@ async function show(failed) {
 
   const slide = playlist[index % playlist.length]
   const key = JSON.stringify([slide, today])
-  setTimeout(() => mine === turn && preload(playlist[(index + 1) % playlist.length]), PRELOAD_AFTER_MS)
 
   if (slide.type === 'video') {
     let played = false

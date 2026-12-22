@@ -12,7 +12,6 @@ import {
   stillKey,
   stillUrls,
   tvPlaylist,
-  tvSize,
   upcomingFilms,
   youtubeId,
 } from '@/data/tv'
@@ -147,12 +146,6 @@ describe('video slides', () => {
 
 describe('pictures for the TV', () => {
   const video = 'https://cdn.shopify.com/videos/c/o/v/0123456789abcdef0123456789abcdef.mp4'
-
-  it('asks Shopify for a poster at the TV size, and leaves other links alone', () => {
-    expect(tvSize('https://cdn.shopify.com/s/files/1/2/files/a.png?v=3')).toBe('https://cdn.shopify.com/s/files/1/2/files/a.png?v=3&width=1440')
-    expect(tvSize('https://cdn.shopify.com/s/files/1/2/files/a.png?width=500')).toBe('https://cdn.shopify.com/s/files/1/2/files/a.png?width=500')
-    expect(tvSize('https://example.com/a.png')).toBe('https://example.com/a.png')
-  })
 
   it("uses a video's saved first picture only for that link and start", () => {
     const still = { of: stillKey({ video }), src: 'data:image/jpeg;base64,x' }
