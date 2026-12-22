@@ -14,6 +14,19 @@ async function keep(key, response) {
   return response
 }
 
+/* The page itself is always asked for afresh: an old one names files a deploy has removed.
+ * A file that is gone (404) comes from the saved copy, just like when the Wi-Fi is down. */
+async function ownFile(request) {
+  let response
+  try {
+    response = await (request.mode === 'navigate' ? fetch(request.url, { cache: 'no-cache' }) : fetch(request))
+  } catch {
+    // Offline.
+  }
+  if (response?.ok) return keep(request.url, response)
+  return (await caches.match(request.url)) || response || Response.error()
+}
+
 self.addEventListener('fetch', (event) => {
   const { request } = event
   if (request.method !== 'GET') return
@@ -23,10 +36,6 @@ self.addEventListener('fetch', (event) => {
       caches.match(request.url).then((hit) => hit || fetch(request).then((res) => keep(request.url, res)))
     )
   } else if (new URL(request.url).origin === self.location.origin) {
-    event.respondWith(
-      fetch(request)
-        .then((res) => keep(request.url, res))
-        .catch(async () => (await caches.match(request.url)) || Response.error())
-    )
+    event.respondWith(ownFile(request))
   }
 })

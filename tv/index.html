@@ -9,6 +9,10 @@
   </head>
   <body>
     <div id="stage"><div id="message">Loading…</div></div>
+    <script>
+      // Nobody is there to reload a page whose files did not arrive: try again until it starts.
+      setTimeout(function () { if (!window.tvStarted) location.reload() }, 20000)
+    </script>
     <script type="module" src="/src/tv/main.js"></script>
   </body>
 </html>
