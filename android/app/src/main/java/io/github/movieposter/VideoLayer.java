@@ -36,7 +36,7 @@ import java.util.Set;
 class VideoLayer {
     private final FrameLayout root;
     private static final int FADE_MS = 700;
-    private static final int HOLD_MS = 3000; // for a slow start; then the page's own still shows
+    private static final int HOLD_MS = 1000; // then its own poster shows through, from the page
 
     private final VideoCache cache;
     private FrameLayout box; // clips the picture to the page's frame
