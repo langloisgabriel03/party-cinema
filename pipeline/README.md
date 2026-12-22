@@ -11,4 +11,4 @@ Run from the repo root:
 - `.env` holds the Supabase service_role key. It is gitignored. See `.env.example`.
 - See the docstring in `refresh_scores.py` for `--missing-only` and `--force-search`.
 
-Moved from rt-dashboard: the 4K list and catalog scrapers (`scrape_4k_list.py`, `scrape_rt_catalog.py`) and maintenance scripts.
+Moved from rt-dashboard: the 4K list and catalog scrapers (`scrape_4k_list.py`, `scrape_rt_catalog.py`, `scrape_studios.py`) and maintenance scripts.
