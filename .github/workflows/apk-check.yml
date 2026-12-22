@@ -5,7 +5,7 @@ name: Check the TV app on an emulator
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   screenshots:
     runs-on: ubuntu-latest
@@ -28,6 +28,10 @@ jobs:
           target: google_apis
           arch: x86_64
           script: bash .github/apk-check.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: screenshots, path: shots }
+      - if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip -qr screenshots.zip shots
+          gh release view app-check >/dev/null 2>&1 || gh release create app-check --prerelease --title "TV app check" --notes "Screenshots from the last emulator check"
+          gh release upload app-check screenshots.zip --clobber
