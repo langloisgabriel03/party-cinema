@@ -7,8 +7,14 @@ on:
 permissions:
   contents: write
 jobs:
-  screenshots:
+  check:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: # Fire OS 8 is Android 11 (30); the newer image has a newer WebView
+          - { part: screenshots, api: 34 }
+          - { part: restart, api: 30 }
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -24,11 +30,11 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
-          script: bash .github/apk-check.sh
-      - if: always()
+          script: bash .github/apk-check.sh ${{ matrix.part }}
+      - if: matrix.part == 'screenshots' && !cancelled()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
