@@ -42,7 +42,7 @@ done
 adb shell ls -la /data/data/$APP/cache/videos
 adb shell screenrecord --size 1280x720 --bit-rate 12000000 --time-limit 75 /sdcard/t.mp4
 adb pull /sdcard/t.mp4 shots/transitions.mp4
-adb logcat -d | grep -iE "AndroidRuntime|MediaPlayer.*(rror)|chromium.*CONSOLE" | tail -40 > shots/log.txt
+adb logcat -d | grep -iE "AndroidRuntime.*(FATAL|movieposter)|MediaPlayer(Native)?: .*(rror|info)|chromium.*CONSOLE" | tail -40 > shots/log.txt
 cat shots/log.txt
 
 else

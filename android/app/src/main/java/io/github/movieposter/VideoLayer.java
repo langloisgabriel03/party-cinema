@@ -36,11 +36,12 @@ import java.util.Set;
 class VideoLayer {
     private final FrameLayout root;
     private static final int FADE_MS = 700;
-    private static final int HOLD_MS = 2000; // for a slow start; then the page's own still shows
+    private static final int HOLD_MS = 3000; // for a slow start; then the page's own still shows
 
     private final VideoCache cache;
     private FrameLayout box; // clips the picture to the page's frame
     private TextureView picture;
+    private Runnable appear; // fades the box in, once
     private FrameLayout still; // the previous box, now holding only its last picture
     private MediaPlayer player;
     private boolean prepared;
@@ -186,8 +187,6 @@ class VideoLayer {
         this.picture = picture;
         picture.setRotation(rotate);
         picture.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
-            private boolean shown;
-
             @Override
             public void onSurfaceTextureAvailable(SurfaceTexture texture, int w, int h) {
                 if (player != media) return;
@@ -206,12 +205,7 @@ class VideoLayer {
             }
 
             @Override
-            public void onSurfaceTextureUpdated(SurfaceTexture texture) {
-                // First real frame: fade in over whatever was there.
-                if (shown) return;
-                shown = true;
-                frame.animate().alpha(1).setDuration(FADE_MS).withEndAction(() -> drop(held));
-            }
+            public void onSurfaceTextureUpdated(SurfaceTexture texture) {} // also called while still empty
         });
         frame.addView(picture, new FrameLayout.LayoutParams(boxWidth, boxHeight, Gravity.CENTER));
         root.addView(frame, place);
@@ -236,7 +230,13 @@ class VideoLayer {
                 else media.seekTo(from);
             }
             if (!paused) media.start();
-            tick(mine, media);
+            tick(mine, media, from + 1500);
+        });
+        // Fades in over whatever was there, once there is a real picture and not before.
+        appear = () -> frame.animate().alpha(1).setDuration(FADE_MS).withEndAction(() -> drop(held));
+        media.setOnInfoListener((mp, what, extra) -> {
+            if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START && player == media) appear();
+            return false;
         });
         File saved = cache.find(url);
         media.setOnErrorListener((mp, what, extra) -> {
@@ -259,10 +259,17 @@ class VideoLayer {
         }
     }
 
-    private void tick(int mine, MediaPlayer media) {
+    private void tick(int mine, MediaPlayer media, int surelyVisible) {
         if (player != media) return;
-        report(mine, media.getCurrentPosition() / 1000.0, media.getDuration() / 1000.0);
-        root.postDelayed(() -> tick(mine, media), 200);
+        int now = media.getCurrentPosition();
+        report(mine, now / 1000.0, media.getDuration() / 1000.0);
+        if (now > surelyVisible) appear(); // in case a device never announces its first picture
+        root.postDelayed(() -> tick(mine, media, surelyVisible), 200);
+    }
+
+    private void appear() {
+        if (appear != null) appear.run();
+        appear = null;
     }
 
     /** UI thread only. */
@@ -320,6 +327,7 @@ class VideoLayer {
         MediaPlayer old = player;
         player = null;
         prepared = false;
+        appear = null;
         if (old != null) old.release();
         if (box != null) root.removeView(box);
         box = null;
