@@ -12,12 +12,14 @@ import { avatarSrc } from '@/data/avatars'
 import { formatNightDate, todayISO } from '@/data/dates'
 import { buildPlaylist, countdownLabel, largePoster, monthsAhead, TV_MONTHS_AHEAD, upcomingFilms, youtubeId } from '@/data/tv'
 import { supabase, supabaseConfigured } from '@/lib/supabaseClient'
-import { fetchTvConfig } from '@/lib/tvScreen'
+import { fetchPreviewConfig, fetchTvConfig } from '@/lib/tvScreen'
 import { playVideo } from '@/tv/video'
 
 const REFRESH_MS = 60_000
 const UPDATE_CHECK_MS = 10 * 60_000
 const SAVED = 'party-cinema-tv'
+// Opened from /posters on a phone or computer: upright, and leaves nothing behind.
+const PREVIEW = new URLSearchParams(location.search).has('preview')
 
 const stage = document.getElementById('stage')
 const message = document.getElementById('message')
@@ -63,13 +65,13 @@ async function fetchPlan() {
 async function refresh() {
   // Fetched separately so a calendar outage doesn't freeze the posters, and vice versa.
   const [config, plan] = await Promise.all([
-    fetchTvConfig().catch(() => data?.config),
+    (PREVIEW ? fetchPreviewConfig() : fetchTvConfig()).catch(() => data?.config),
     (supabaseConfigured ? fetchPlan() : Promise.reject(new Error('not configured'))).catch(() => data?.plan),
   ])
   if (config) {
     const first = !data
     data = { config, plan: plan ?? { nights: [], nightMovies: [], rsvps: [], profiles: [], movies: [] } }
-    localStorage.setItem(SAVED, JSON.stringify(data))
+    if (!PREVIEW) localStorage.setItem(SAVED, JSON.stringify(data))
     layout()
     if (first || !shown) show(0)
     // A long video shouldn't have to finish before being muted, edited or removed takes effect.
@@ -82,7 +84,7 @@ async function refresh() {
 
 function layout() {
   const { rotate, fit } = data?.config.settings ?? {}
-  stage.className = [rotate ? `r${rotate}` : '', fit === 'cover' ? 'cover' : ''].join(' ')
+  stage.className = [rotate && !PREVIEW ? `r${rotate}` : '', fit === 'cover' ? 'cover' : ''].join(' ')
   const width = stage.clientWidth
   const height = stage.clientHeight
   const portrait = height > width
@@ -325,7 +327,7 @@ async function keepOffline() {
 
 window.addEventListener('resize', layout)
 try {
-  data = JSON.parse(localStorage.getItem(SAVED))
+  if (!PREVIEW) data = JSON.parse(localStorage.getItem(SAVED))
 } catch {
   data = null
 }
@@ -336,5 +338,13 @@ if (data) {
   layout()
 }
 refresh()
-setInterval(checkForUpdate, UPDATE_CHECK_MS)
-keepOffline().catch(() => {})
+if (PREVIEW) {
+  window.addEventListener('message', (event) => {
+    if (event.origin !== location.origin || event.data !== 'next' || !data) return
+    index += 1
+    show(0)
+  })
+} else {
+  setInterval(checkForUpdate, UPDATE_CHECK_MS)
+  keepOffline().catch(() => {})
+}

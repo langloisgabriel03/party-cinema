@@ -177,6 +177,8 @@ togglable filter — see the comment in `movieCatalog.js`.
 2 months (with who's coming), alternating with posters chosen on `/posters` (shown to the nichon
 and gaybes profiles). The page has no login, so anyone with the link sees names and photos.
 
+**Preview** on `/posters` plays unpublished changes upright, through `/tv/?preview`.
+
 One-time setup: run `supabase/tv_schema.sql`. Publishing is open to anyone holding the anon key.
 
 Video slides (YouTube or a direct .mp4 link) play to the end, or for a set time, then the slideshow

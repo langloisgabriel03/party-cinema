@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import AppHeader from '@/components/AppHeader'
+import TvPreviewDialog from '@/components/TvPreviewDialog'
 import VideoSlideFields from '@/components/VideoSlideFields'
 import { formatNightDate, todayISO } from '@/data/dates'
 import { groupWatchlist, referencedMovieIds } from '@/data/plan'
@@ -25,6 +26,7 @@ export default function Posters() {
   const [config, setConfig] = useState(null)
   const [links, setLinks] = useState('')
   const [openId, setOpenId] = useState(null) // the video slide being edited
+  const [preview, setPreview] = useState(null) // the config playing in the preview
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
@@ -235,6 +237,12 @@ export default function Posters() {
                         open={openId === poster.id}
                         onToggle={() => setOpenId(openId === poster.id ? null : poster.id)}
                         onChange={(patch) => updatePoster(i, patch)}
+                        onPreview={() =>
+                          setPreview({
+                            settings: { ...config.settings, showNights: false },
+                            posters: [{ ...poster, enabled: true }],
+                          })
+                        }
                       />
                     )}
                   </li>
@@ -275,18 +283,22 @@ export default function Posters() {
 
             <div className="sticky bottom-0 bg-ink py-3">
               <p className="min-h-5 text-sm text-amber-300">{status}</p>
-              <button
-                type="button"
-                onClick={publish}
-                disabled={busy}
-                className="mt-1 w-full cursor-pointer rounded bg-brand py-2.5 font-semibold hover:bg-brand-hover disabled:opacity-40"
-              >
-                Publish to TV
-              </button>
+              <div className="mt-1 flex gap-3">
+                <button type="button" onClick={() => setPreview(config)} className={`${SMALL} px-5`}>▶ Preview</button>
+                <button
+                  type="button"
+                  onClick={publish}
+                  disabled={busy}
+                  className="flex-1 cursor-pointer rounded bg-brand py-2.5 font-semibold hover:bg-brand-hover disabled:opacity-40"
+                >
+                  Publish to TV
+                </button>
+              </div>
             </div>
           </>
         )}
       </main>
+      {preview && <TvPreviewDialog config={preview} onClose={() => setPreview(null)} />}
     </div>
   )
 }

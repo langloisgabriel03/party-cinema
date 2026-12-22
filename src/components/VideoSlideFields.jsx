@@ -20,7 +20,7 @@ function Field({ label, ...props }) {
 }
 
 /** The extra details of a video slide on /posters. The title sits in the row above. */
-export default function VideoSlideFields({ slide, watchlistEntries, open, onToggle, onChange }) {
+export default function VideoSlideFields({ slide, watchlistEntries, open, onToggle, onChange, onPreview }) {
   const text = (key) => ({ value: slide[key] ?? '', onChange: (e) => onChange({ [key]: e.target.value }) })
   const number = (key) => ({
     type: 'number',
@@ -44,9 +44,9 @@ export default function VideoSlideFields({ slide, watchlistEntries, open, onTogg
 
   return (
     <div className="w-full">
-      <div className="flex items-center gap-4 text-sm">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         <button type="button" onClick={onToggle} aria-expanded={open} className="cursor-pointer py-1 text-neutral-300 underline hover:text-white">
-          {open ? 'Close details' : 'Edit video details'}
+          {open ? 'Close details' : 'Edit details'}
         </button>
         <button
           type="button"
@@ -55,6 +55,14 @@ export default function VideoSlideFields({ slide, watchlistEntries, open, onTogg
           className="cursor-pointer rounded border border-neutral-700 px-3 py-1 hover:border-neutral-400"
         >
           {slide.sound ? '🔊 Sound on' : '🔇 Muted'}
+        </button>
+        <button
+          type="button"
+          onClick={onPreview}
+          disabled={!isPlayableVideo(slide.video)}
+          className="cursor-pointer rounded border border-neutral-700 px-3 py-1 hover:border-neutral-400 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          ▶ Preview
         </button>
       </div>
 
