@@ -1,13 +1,18 @@
 // The restaurant TV (tooning.co/tv): upcoming movie nights mixed with the posters chosen on
 // /posters. Plain DOM rather than React -- it only ever runs a slideshow on a low-power stick.
 
+import '@fontsource/bebas-neue/400.css'
 import './tv.css'
 
+import popcorn from '@/assets/icons/popcorn.svg'
+import tomatoFresh from '@/assets/icons/tomato-fresh.svg'
+import tomatoRotten from '@/assets/icons/tomato-rotten.svg'
 import { avatarSrc } from '@/data/avatars'
 import { formatNightDate, todayISO } from '@/data/dates'
-import { buildPlaylist, countdownLabel, largePoster, monthsAhead, TV_MONTHS_AHEAD, upcomingFilms } from '@/data/tv'
+import { buildPlaylist, countdownLabel, largePoster, monthsAhead, TV_MONTHS_AHEAD, upcomingFilms, youtubeId } from '@/data/tv'
 import { supabase, supabaseConfigured } from '@/lib/supabaseClient'
 import { fetchTvConfig } from '@/lib/tvScreen'
+import { playVideo } from '@/tv/video'
 
 const REFRESH_MS = 60_000
 const UPDATE_CHECK_MS = 10 * 60_000
@@ -18,8 +23,9 @@ const message = document.getElementById('message')
 
 let data = null // { config, plan }
 let index = 0
-let shown = null // { key, element }
+let shown = null // { key, element, video, stop }
 let timer = null
+let turn = 0 // so a video that ends late can't move on a slide that already changed
 
 async function rows(query) {
   const { data: result, error } = await query
@@ -65,6 +71,8 @@ async function refresh() {
     localStorage.setItem(SAVED, JSON.stringify(data))
     layout()
     if (first || !shown) show(0)
+    // A long video shouldn't have to finish before being muted, edited or removed takes effect.
+    else if (shown.video && !config.posters.some((p) => p.enabled && JSON.stringify(p) === shown.video)) show(0)
   } else {
     message.textContent = 'Waiting for network…'
   }
@@ -159,8 +167,56 @@ async function posterSlide({ poster }) {
   return slide
 }
 
+/** Biggest type that fits the title on one line, or on two once one line would be too small. */
+function titleSize(title) {
+  const width = stage.classList.contains('portrait') ? 49.6 : 37
+  const oneLine = width / (0.42 * title.length)
+  return oneLine >= 6.2 ? Math.min(oneLine, 15) : Math.max(4, Math.min(6.2, oneLine * 1.7))
+}
+
+function score(icon, value) {
+  const node = el('span', 'score')
+  node.append(image(icon), el('b', null, `${value}%`))
+  return node
+}
+
+const hasScore = (value) => value != null && value !== ''
+
+/** Resolves to the slide plus `box`, the empty screen the video goes into once visible. */
+async function videoSlide({ poster: item }) {
+  const id = youtubeId(item.video)
+  const stills = id ? ['maxresdefault', 'hqdefault'].map((size) => `https://i.ytimg.com/vi/${id}/${size}.jpg`) : []
+  const art = item.url ? [...new Set([largePoster(item.url), item.url]), ...stills] : stills
+  const hero = art.length ? await loadImage(art).catch(() => null) : null
+
+  const slide = el('div', 'slide')
+  if (hero) slide.append(image(hero, 'hero'))
+  slide.append(el('div', 'hero-fade'))
+
+  const cinema = el('div', 'cinema')
+  const words = el('div', 'words')
+  words.append(el('span', 'label', item.label || 'Now playing'))
+  if (item.title) {
+    const title = el('h1', 'name', item.title)
+    title.style.fontSize = `${titleSize(item.title)}em`
+    words.append(title)
+  }
+  const facts = el('div', 'facts')
+  if (hasScore(item.tomatometer)) facts.append(score(item.tomatometer >= 60 ? tomatoFresh : tomatoRotten, item.tomatometer))
+  if (hasScore(item.audience_score)) facts.append(score(popcorn, item.audience_score))
+  if (item.info) facts.append(el('span', null, item.info))
+  if (facts.childNodes.length) words.append(facts)
+
+  const box = el('div', `screen ${item.crop || 'fill'}`)
+  cinema.append(words, box)
+  if (item.details) cinema.append(el('p', 'details', item.details))
+  slide.append(cinema)
+  return { slide, box }
+}
+
 function swap(key, element) {
   const old = shown?.element
+  shown?.stop?.()
   shown = element ? { key, element } : null
   if (element) {
     stage.append(element)
@@ -176,6 +232,7 @@ function swap(key, element) {
 // failed: how many slides in a row could not load, so a fully broken list doesn't spin.
 async function show(failed) {
   clearTimeout(timer)
+  const mine = ++turn
   const today = todayISO()
   const { config, plan } = data
   const { settings } = config
@@ -192,6 +249,32 @@ async function show(failed) {
   const slide = playlist[index % playlist.length]
   const key = JSON.stringify([slide, today])
   const seconds = slide.type === 'night' ? settings.nightSeconds : settings.seconds
+
+  if (slide.type === 'video') {
+    let played = false
+    try {
+      const { slide: element, box } = await videoSlide(slide)
+      if (mine !== turn) return
+      swap(key, element)
+      message.textContent = ''
+      const video = playVideo(slide.poster, box)
+      shown.stop = video.stop
+      shown.video = JSON.stringify(slide.poster)
+      await video.finished
+      played = true
+    } catch (error) {
+      console.warn('Video skipped:', error)
+    }
+    if (mine !== turn) return
+    index += 1
+    const count = played ? 0 : failed + 1
+    if (count >= playlist.length) {
+      swap(null, null)
+      message.textContent = 'Videos could not be played'
+      timer = setTimeout(show, 15_000, 0)
+    } else show(count)
+    return
+  }
 
   if (shown?.key !== key) {
     try {

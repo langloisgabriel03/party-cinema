@@ -179,6 +179,9 @@ and gaybes profiles). The page has no login, so anyone with the link sees names 
 
 One-time setup: run `supabase/tv_schema.sql`. Publishing is open to anyone holding the anon key.
 
+Video slides (YouTube or a direct .mp4 link) play to the end, or for a set time, then the slideshow
+moves on. Sound is chosen per video and needs app version 1.2 or later on the stick.
+
 ### Fire TV app
 
 `android/` is a tiny app that opens `tooning.co/tv`, keeps the screen on and starts at boot.

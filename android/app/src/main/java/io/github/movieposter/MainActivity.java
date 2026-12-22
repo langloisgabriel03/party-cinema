@@ -26,6 +26,8 @@ public class MainActivity extends Activity {
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        // Trailers start by themselves, with sound: nobody is there to press play.
+        settings.setMediaPlaybackRequiresUserGesture(false);
         web.setBackgroundColor(0xff000000);
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -54,6 +56,19 @@ public class MainActivity extends Activity {
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
                     | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         }
+    }
+
+    // Home button: tells the page it is hidden, so a trailer doesn't keep playing.
+    @Override
+    protected void onPause() {
+        web.onPause();
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        web.onResume();
     }
 
     @Override

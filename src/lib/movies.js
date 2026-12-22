@@ -95,3 +95,10 @@ export async function searchMovieTitles(query, limit = 40) {
   if (error) throw error
   return data
 }
+
+/** One film's synopsis -- left out of MOVIE_COLUMNS because it is by far the largest column. */
+export async function fetchSynopsis(movieId) {
+  const { data, error } = await supabase.from('movies').select('synopsis').eq('id', movieId).single()
+  if (error) throw error
+  return data.synopsis
+}

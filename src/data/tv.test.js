@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildPlaylist, countdownLabel, largePoster, monthsAhead, upcomingFilms } from '@/data/tv'
+import {
+  buildPlaylist,
+  countdownLabel,
+  isPlayableVideo,
+  largePoster,
+  monthsAhead,
+  movieSlideFields,
+  normalizeConfig,
+  upcomingFilms,
+  youtubeId,
+} from '@/data/tv'
 
 const movies = [1, 2, 3, 4].map((id) => ({ id, title: `Film ${id}` }))
 const profiles = [
@@ -72,5 +82,35 @@ describe('labels and images', () => {
   it('asks the image host for a larger poster', () => {
     expect(largePoster('https://resizing.flixster.com/-/400x600/v2/https://x/y.jpg')).toContain('/1000x1500/v2/')
     expect(largePoster('https://example.com/p.jpg')).toBe('https://example.com/p.jpg')
+  })
+})
+
+describe('video slides', () => {
+  it('reads every common YouTube link', () => {
+    for (const link of [
+      'https://www.youtube.com/watch?v=abcdefghijk&t=10s',
+      'https://youtu.be/abcdefghijk?si=x',
+      'https://m.youtube.com/shorts/abcdefghijk',
+      'https://www.youtube.com/embed/abcdefghijk',
+    ]) expect(youtubeId(link)).toBe('abcdefghijk')
+    expect(youtubeId('https://notyoutube.com/watch?v=abcdefghijk')).toBeNull()
+    expect(youtubeId('https://www.youtube.com/results?search_query=x')).toBeNull()
+  })
+
+  it('accepts video files but not ordinary pages', () => {
+    expect(isPlayableVideo('https://cdn.shopify.com/videos/c/o/v/a.mp4?v=1')).toBe(true)
+    expect(isPlayableVideo('http://example.com/a.mp4')).toBe(false)
+    expect(isPlayableVideo('https://example.com/trailer')).toBe(false)
+  })
+
+  it('keeps a video with no poster image and plays it as a video', () => {
+    const { posters } = normalizeConfig({ posters: [{ kind: 'video', video: 'v', enabled: true }, {}] })
+    expect(buildPlaylist([], posters).map((s) => s.type)).toEqual(['video'])
+  })
+
+  it('fills a slide from a catalog film, leaving gaps where the catalog has none', () => {
+    expect(movieSlideFields({ title: 'A', year: 2026, runtime_minutes: 124, genres: ['Mystery', 'Drama'], poster: 'p', tomatometer: 0, audience_score: null }, 'S')).toEqual({
+      title: 'A', url: 'p', info: '2026 · 2h 04 · Mystery', details: 'S', tomatometer: 0, audience_score: null,
+    })
   })
 })

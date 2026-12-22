@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import AppHeader from '@/components/AppHeader'
+import VideoSlideFields from '@/components/VideoSlideFields'
 import { formatNightDate, todayISO } from '@/data/dates'
-import { referencedMovieIds } from '@/data/plan'
-import { upcomingFilms } from '@/data/tv'
+import { groupWatchlist, referencedMovieIds } from '@/data/plan'
+import { isPlayableVideo, upcomingFilms, youtubeId } from '@/data/tv'
 import { fetchTvConfig, publishTvConfig } from '@/lib/tvScreen'
 import { useAppStore } from '@/store/useAppStore'
 import { useMovieCatalogStore } from '@/store/useMovieCatalogStore'
@@ -13,15 +14,23 @@ import { usePlanStore } from '@/store/usePlanStore'
 const FIELD = 'rounded border border-neutral-700 bg-ink-raised px-3 py-2 text-white outline-none focus:border-neutral-400'
 const SMALL = 'cursor-pointer rounded border border-neutral-700 px-3 py-2 hover:border-neutral-400'
 
+/** The poster itself, or YouTube's own still for a video slide without one. */
+function thumbnail({ url, video }) {
+  const id = youtubeId(video)
+  return url || (id && `https://i.ytimg.com/vi/${id}/hqdefault.jpg`)
+}
+
 /** What the restaurant TV shows: which posters, how long, and the upcoming movie nights. */
 export default function Posters() {
   const [config, setConfig] = useState(null)
   const [links, setLinks] = useState('')
+  const [openId, setOpenId] = useState(null) // the video slide being edited
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
 
   const profiles = useAppStore((state) => state.profiles)
+  const watchlist = usePlanStore((state) => state.watchlist)
   const nights = usePlanStore((state) => state.nights)
   const nightMovies = usePlanStore((state) => state.nightMovies)
   const rsvps = usePlanStore((state) => state.rsvps)
@@ -35,9 +44,9 @@ export default function Posters() {
   }, [initPlan])
 
   useEffect(() => {
-    const ids = referencedMovieIds([], nightMovies)
+    const ids = referencedMovieIds(watchlist, nightMovies)
     if (ids.length) ensureMovies(ids)
-  }, [nightMovies, ensureMovies])
+  }, [watchlist, nightMovies, ensureMovies])
 
   // Leaving with unpublished changes would silently drop them.
   useEffect(() => {
@@ -50,6 +59,11 @@ export default function Posters() {
   const films = useMemo(
     () => upcomingFilms({ nights, nightMovies, rsvps, profiles, movies: [...moviesById.values()] }, todayISO()),
     [nights, nightMovies, rsvps, profiles, moviesById]
+  )
+
+  const watchlistEntries = useMemo(
+    () => groupWatchlist(watchlist, moviesById, profiles),
+    [watchlist, moviesById, profiles]
   )
 
   const change = (next) => {
@@ -84,7 +98,21 @@ export default function Posters() {
     if (rejected.length) setStatus('Links must start with https://')
   }
 
+  const addVideo = () => {
+    const id = crypto.randomUUID()
+    setPosters([
+      ...config.posters,
+      { id, kind: 'video', enabled: true, video: '', url: '', label: 'Now playing', title: '', info: '', details: '', crop: 'fill', sound: false },
+    ])
+    setOpenId(id)
+  }
+
   const publish = async () => {
+    const broken = config.posters.find((p) => p.kind === 'video' && p.enabled && !isPlayableVideo(p.video))
+    if (broken) {
+      setOpenId(broken.id)
+      return setStatus(`“${broken.title || 'Video slide'}” needs a YouTube link or a direct .mp4 link.`)
+    }
     setBusy(true)
     setStatus('Publishing…')
     try {
@@ -158,12 +186,14 @@ export default function Posters() {
                 placeholder="https://cdn.shopify.com/…/poster.jpg"
                 className={`${FIELD} w-full`}
               />
-              <button type="button" onClick={add} className={SMALL}>Add</button>
+              <div className="flex gap-2">
+                <button type="button" onClick={add} className={SMALL}>Add</button>
+                <button type="button" onClick={addVideo} className={SMALL}>+ Video slide</button>
+              </div>
 
               <ul className="mt-3 divide-y divide-neutral-800">
                 {config.posters.map((poster, i) => (
-                  // eslint-disable-next-line react/no-array-index-key
-                  <li key={`${i}-${poster.url}`} className="flex items-center gap-2 py-2">
+                  <li key={poster.id ?? `${i}-${poster.url}`} className="flex flex-wrap items-center gap-2 py-2">
                     <input
                       type="checkbox"
                       aria-label="Show on TV"
@@ -171,10 +201,15 @@ export default function Posters() {
                       checked={Boolean(poster.enabled)}
                       onChange={(e) => updatePoster(i, { enabled: e.target.checked })}
                     />
-                    <img src={poster.url} alt="" className="aspect-2/3 w-12 shrink-0 rounded bg-black object-cover" />
+                    {thumbnail(poster) ? (
+                      <img src={thumbnail(poster)} alt="" className="aspect-2/3 w-12 shrink-0 rounded bg-black object-cover" />
+                    ) : (
+                      <div className="flex aspect-2/3 w-12 shrink-0 items-center justify-center rounded bg-black">🎬</div>
+                    )}
                     <input
                       type="text"
                       aria-label="Title"
+                      placeholder={poster.kind === 'video' ? 'Title' : undefined}
                       value={poster.title ?? ''}
                       onChange={(e) => updatePoster(i, { title: e.target.value })}
                       className={`${FIELD} min-w-0 flex-1`}
@@ -193,6 +228,15 @@ export default function Posters() {
                     >
                       ✕
                     </button>
+                    {poster.kind === 'video' && (
+                      <VideoSlideFields
+                        slide={poster}
+                        watchlistEntries={watchlistEntries}
+                        open={openId === poster.id}
+                        onToggle={() => setOpenId(openId === poster.id ? null : poster.id)}
+                        onChange={(patch) => updatePoster(i, patch)}
+                      />
+                    )}
                   </li>
                 ))}
               </ul>

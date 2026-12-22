@@ -16,7 +16,7 @@ export const DEFAULT_SETTINGS = {
 export function normalizeConfig(raw) {
   return {
     settings: { ...DEFAULT_SETTINGS, ...(raw?.settings ?? {}) },
-    posters: (raw?.posters ?? []).filter((p) => typeof p?.url === 'string' && p.url),
+    posters: (raw?.posters ?? []).filter((p) => p?.url || p?.video),
   }
 }
 
@@ -69,7 +69,10 @@ export function upcomingFilms({ nights, nightMovies, rsvps, profiles, movies }, 
  */
 export function buildPlaylist(films, posters) {
   const nights = films.map((film, index) => ({ type: 'night', film, index, total: films.length }))
-  const images = posters.filter((p) => p.enabled).map((poster) => ({ type: 'poster', poster }))
+  const images = posters.filter((p) => p.enabled).map((poster) => ({
+    type: poster.kind === 'video' ? 'video' : 'poster',
+    poster,
+  }))
   if (!nights.length) return images
   if (!images.length) return nights
 
@@ -92,4 +95,40 @@ export function largePoster(url) {
   return url
     .replace(/(resizing\.flixster\.com\/[^/]+\/)\d+x\d+(\/v2\/)/, '$11000x1500$2')
     .replace(/-0-\d+-0-\d+-crop/, '-0-1000-0-1500-crop')
+}
+
+/** The id in any of YouTube's link shapes, or null when it isn't a YouTube link. */
+export function youtubeId(link) {
+  let url
+  try {
+    url = new URL(link)
+  } catch {
+    return null
+  }
+  const host = url.hostname.replace(/^(www|m|music)\./, '')
+  let id = null
+  if (host === 'youtu.be') id = url.pathname.slice(1).split('/')[0]
+  else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    id = url.searchParams.get('v') ?? url.pathname.match(/^\/(?:embed|shorts|live|v)\/([^/]+)/)?.[1]
+  }
+  return /^[\w-]{11}$/.test(id ?? '') ? id : null
+}
+
+/** What the TV can play: a YouTube link, or a direct https link to a video file. */
+export function isPlayableVideo(link) {
+  return Boolean(youtubeId(link)) || /^https:\/\/[^\s?#]+\.(mp4|m4v|webm|mov)([?#]\S*)?$/i.test(link ?? '')
+}
+
+/** A catalog film as video slide fields: everything except the trailer link, which it lacks. */
+export function movieSlideFields(movie, synopsis) {
+  const minutes = movie.runtime_minutes
+  const runtime = minutes && (minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}`)
+  return {
+    title: movie.title,
+    url: movie.poster ?? '',
+    info: [movie.year, runtime, movie.genres?.[0]].filter(Boolean).join(' · '),
+    details: synopsis ?? '',
+    tomatometer: movie.tomatometer ?? null,
+    audience_score: movie.audience_score ?? null,
+  }
 }

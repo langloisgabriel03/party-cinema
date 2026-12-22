@@ -1,0 +1,145 @@
+import { youtubeId } from '@/data/tv'
+
+const POLL_MS = 250
+const STALLED_MS = 40_000 // long enough to sit through a YouTube ad
+
+let youtubeApi = null
+
+function loadYoutubeApi() {
+  youtubeApi ??= new Promise((resolve, reject) => {
+    window.onYouTubeIframeAPIReady = () => resolve(window.YT)
+    const script = document.createElement('script')
+    script.src = 'https://www.youtube.com/iframe_api'
+    script.onerror = () => {
+      youtubeApi = null // let the next video try again
+      reject(new Error('YouTube is unreachable'))
+    }
+    document.head.append(script)
+  })
+  return youtubeApi
+}
+
+// Both players start with sound when asked, and fall back to muted if the browser refuses:
+// a silent trailer beats a black screen. The Fire TV app allows sound; a desktop tab may not.
+
+function filePlayer(url, box, sound, fail) {
+  const video = document.createElement('video')
+  video.playsInline = true
+  video.muted = !sound
+  video.onerror = () => fail(new Error('Could not load the video file'))
+  video.src = url
+  box.append(video)
+  const play = () => video.play()
+  play().catch((error) => {
+    if (error.name !== 'NotAllowedError') return
+    video.muted = true
+    play().catch(fail)
+  })
+  return {
+    time: () => video.currentTime,
+    duration: () => video.duration,
+    play: () => play().catch(() => {}),
+    pause: () => video.pause(),
+    destroy: () => {
+      video.onerror = null
+      video.pause()
+      video.removeAttribute('src')
+      video.load() // frees the decoder; a Fire Stick has very few
+    },
+  }
+}
+
+async function youtubePlayer(id, box, sound, fail) {
+  const YT = await loadYoutubeApi()
+  const target = document.createElement('div')
+  box.append(target)
+  const player = new YT.Player(target, {
+    width: '100%',
+    height: '100%',
+    videoId: id,
+    playerVars: {
+      autoplay: 1,
+      mute: sound ? 0 : 1,
+      controls: 0,
+      disablekb: 1,
+      fs: 0,
+      iv_load_policy: 3,
+      playsinline: 1,
+      rel: 0,
+      origin: location.origin,
+    },
+    events: {
+      onReady: () => player.playVideo(),
+      onAutoplayBlocked: () => {
+        player.mute()
+        player.playVideo()
+      },
+      onError: ({ data }) => fail(new Error(`YouTube error ${data}`)),
+    },
+  })
+  // Methods only exist once the player is ready.
+  return {
+    time: () => player.getCurrentTime?.() ?? 0,
+    duration: () => player.getDuration?.() ?? 0,
+    play: () => player.playVideo?.(),
+    pause: () => player.pauseVideo?.(),
+    destroy: () => player.destroy(),
+  }
+}
+
+/**
+ * Plays one video slide in `box`. `finished` resolves when it is over (or has run for
+ * `item.seconds`), and rejects if it can't be played. Always call `stop` when leaving.
+ */
+export function playVideo(item, box) {
+  let player = null
+  let stopped = false
+  let poll = null
+  let settle
+
+  const onVisibility = () => (document.hidden ? player?.pause() : player?.play())
+
+  const finished = new Promise((resolve, reject) => {
+    settle = { resolve, reject }
+  })
+
+  const start = async () => {
+    const id = youtubeId(item.video)
+    const created = id
+      ? await youtubePlayer(id, box, item.sound, settle.reject)
+      : filePlayer(item.video, box, item.sound, settle.reject)
+    if (stopped) return created.destroy()
+    player = created
+
+    // Home button on the remote: don't keep talking in the background.
+    document.addEventListener('visibilitychange', onVisibility)
+
+    let last = 0
+    let moved = Date.now()
+    poll = setInterval(() => {
+      const time = player.time()
+      const duration = player.duration()
+      if (time !== last || document.hidden) {
+        last = time
+        moved = Date.now()
+      }
+      // Leave just before the end, so YouTube's "more videos" screen never shows.
+      const end = Math.min(duration > 0 ? duration - 0.6 : Infinity, Number(item.seconds) || Infinity)
+      if (time > 0 && time >= end) settle.resolve()
+      else if (Date.now() - moved > STALLED_MS) settle.reject(new Error('Video stalled'))
+    }, POLL_MS)
+  }
+  start().catch((error) => settle.reject(error))
+
+  return {
+    finished,
+    stop() {
+      if (stopped) return
+      stopped = true
+      clearInterval(poll)
+      document.removeEventListener('visibilitychange', onVisibility)
+      player?.destroy()
+      settle.resolve()
+    },
+  }
+}

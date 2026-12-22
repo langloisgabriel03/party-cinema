@@ -56,3 +56,46 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color:
 .portrait .who { margin-top: 2.4em; }
 .portrait .people { justify-content: center; }
 .portrait .person { margin: 0 .5em; }
+
+/* Video slide: the poster fills the screen and fades into a big title and the trailer. */
+.hero { position: absolute; top: 0; left: 0; width: 46em; height: 100%; object-fit: cover; object-position: top; }
+.hero-fade { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: linear-gradient(90deg, rgba(6,5,12,.1), rgba(6,5,12,.35) 24em, #06050c 46em),
+    linear-gradient(180deg, transparent 35%, rgba(6,5,12,.92) 85%); }
+.cinema { position: relative; box-sizing: border-box; width: 100%; height: 100%; padding: 0 3.4em;
+  display: grid; grid-template-columns: 37em 53em; justify-content: space-between; align-content: center; }
+.cinema .words { grid-row: 1 / 3; align-self: end; }
+.label { display: inline-block; padding: .45em .6em .45em .85em; background: #fff; color: #0b0b12;
+  font-size: 1.4em; font-weight: 700; letter-spacing: .26em; text-transform: uppercase; }
+.name { margin: .12em 0 0 -.03em; padding-top: .04em; font-family: 'Bebas Neue', Impact, sans-serif; font-weight: 400;
+  line-height: .92; text-transform: uppercase;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.facts { display: flex; flex-wrap: wrap; align-items: center; margin-top: .9em; row-gap: .8em; }
+.facts > * { margin-right: 1.6em; }
+.facts > span:not(.score) { font-size: 1.75em; font-weight: 600; color: #ffc98a; margin-right: 0; }
+.score { display: flex; align-items: center; }
+.score img { width: 3em; height: 3em; margin-right: .6em; }
+.score b { font-size: 2.3em; }
+
+.screen { --height: 35.5em; position: relative; height: var(--height); overflow: hidden; background: #000; border-radius: .8em;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.18), 0 2em 5em rgba(0,0,0,.8); }
+.screen video { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* A YouTube player can't object-fit, so it is made 16:9 at full height and centred. */
+.screen iframe { position: absolute; top: 0; left: 50%; height: 100%; width: calc(var(--height) * 16 / 9);
+  margin-left: calc(var(--height) * -8 / 9); border: 0; }
+/* Widescreen trailers carry black bars inside the picture (2.39:1 in 16:9). */
+.screen.bars video, .screen.bars iframe { transform: scale(1.35); }
+.screen.whole { --height: 29.8em; }
+.screen.whole video { object-fit: contain; }
+.details { position: relative; margin: 1.2em 0 0; font-size: 1.7em; line-height: 1.45; color: #d9d7e2; white-space: pre-line;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+
+.portrait .hero { width: 100%; height: 74em; }
+.portrait .hero-fade { background: linear-gradient(180deg, rgba(6,5,12,.2), transparent 18%, transparent 24%,
+  rgba(6,5,12,.86) 47%, #06050c 60%); }
+.portrait .cinema { display: flex; flex-direction: column; justify-content: flex-end; padding: 0 3.3em 3.8em; }
+.portrait .cinema .words { align-self: auto; }
+.portrait .name { -webkit-line-clamp: 2; }
+.portrait .screen { flex: none; margin-top: 1.9em; --height: 34.5em; }
+.portrait .screen.whole { --height: 27.9em; }
+.portrait .details { flex: none; }
