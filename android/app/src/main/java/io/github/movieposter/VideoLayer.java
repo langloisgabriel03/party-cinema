@@ -161,7 +161,7 @@ class VideoLayer {
             double across = (double) (turned ? boxHeight : boxWidth) / videoWidth;
             double down = (double) (turned ? boxWidth : boxHeight) / videoHeight;
             double scale = "whole".equals(crop) ? Math.min(across, down) : Math.max(across, down);
-            if ("bars".equals(crop)) scale *= 1.35; // same as .screen.bars in tv.css
+            if ("bars".equals(crop)) scale *= 1.38; // same as .screen.bars in tv.css
             picture.setLayoutParams(new FrameLayout.LayoutParams(
                     (int) Math.round(videoWidth * scale), (int) Math.round(videoHeight * scale),
                     Gravity.CENTER));

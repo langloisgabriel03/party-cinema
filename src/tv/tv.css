@@ -84,7 +84,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color:
 .screen iframe { position: absolute; top: 0; left: 50%; height: 100%; width: calc(var(--height) * 16 / 9);
   margin-left: calc(var(--height) * -8 / 9); border: 0; }
 /* Widescreen trailers carry black bars inside the picture (2.39:1 in 16:9). */
-.screen.bars video, .screen.bars iframe { transform: scale(1.35); }
+.screen.bars video, .screen.bars iframe { transform: scale(1.38); }
 .screen.whole { --height: 29.8em; }
 .screen.whole video { object-fit: contain; }
 .details { position: relative; margin: 1.2em 0 0; font-size: 1.7em; line-height: 1.45; color: #d9d7e2; white-space: pre-line;
