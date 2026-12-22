@@ -4,6 +4,7 @@ import { Navigate, RouterProvider, createBrowserRouter } from 'react-router-dom'
 import Bracket from '@/pages/Bracket'
 import Dashboard from '@/pages/Dashboard'
 import Games from '@/pages/Games'
+import LedGame from '@/pages/LedGame'
 import Leds from '@/pages/Leds'
 import Movies from '@/pages/Movies'
 import Posters from '@/pages/Posters'
@@ -92,6 +93,14 @@ const router = createBrowserRouter(
       element: (
         <RequireProfile>
           <Bracket />
+        </RequireProfile>
+      ),
+    },
+    {
+      path: '/led-game/:game',
+      element: (
+        <RequireProfile>
+          <LedGame />
         </RequireProfile>
       ),
     },

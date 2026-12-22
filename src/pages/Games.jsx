@@ -47,6 +47,32 @@ export default function Games() {
             </div>
           </Link>
         </div>
+
+        <h2 className="pb-4 pt-10 text-2xl font-semibold">LED games</h2>
+        <p className="pb-4 text-sm text-neutral-400">Played on the garage lights, up to 6 phones.</p>
+        <div className="flex flex-col gap-4">
+          <Link
+            to="/led-game/race"
+            className="flex items-center gap-4 rounded-xl bg-ink-soft p-4 transition-colors hover:bg-ink-raised"
+          >
+            <span className="text-3xl">🏁</span>
+            <div>
+              <p className="text-lg font-semibold">LED Race</p>
+              <p className="text-sm text-neutral-400">Tap as fast as you can. First to finish 3 laps of the room wins.</p>
+            </div>
+          </Link>
+
+          <Link
+            to="/led-game/snake"
+            className="flex items-center gap-4 rounded-xl bg-ink-soft p-4 transition-colors hover:bg-ink-raised"
+          >
+            <span className="text-3xl">🐍</span>
+            <div>
+              <p className="text-lg font-semibold">Snake Battle</p>
+              <p className="text-sm text-neutral-400">Eat, grow and swallow the other snakes. Longest after 90 seconds wins.</p>
+            </div>
+          </Link>
+        </div>
       </main>
     </div>
   )
